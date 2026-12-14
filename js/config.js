@@ -7,5 +7,5 @@ export const PUBLISHABLE_KEY = 'sb_publishable_8zGqEsBuBfDLmoRzG055NA_d9cqVPfP';
 
 // Versión de los textos de consentimiento y del aviso de privacidad.
 // Súbela (y la de privacidad.html) si cambias el texto de cualquier casilla.
-export const CONSENT_VERSION = 'landing-2026-12-14';
+export const CONSENT_VERSION = 'landing-2026-12-14b';
 export const LANG = 'es';

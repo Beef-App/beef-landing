@@ -13,7 +13,8 @@ Publicada en: https://beef-app.github.io/beef-landing/
 | `index.html` | **THE FIRST 100**: portada de **una sola pantalla, sin scroll** (escritorio y móvil). Gancho, promesa, los tres hechos fijos (100 plazas · 1 año de COOK STUDIO · título FOUNDING CREATOR), un único botón principal «Quiero ser uno de los 100» que abre la **candidatura en un diálogo** (hoja inferior en móvil), y botones pequeños: «Qué ganas» (diálogo), «Cómo funciona» (→ `producto.html`) y «¿Eres inversor?». De fondo, el filete 3D al que se tira Beef tocando el vacío. `index.html#candidatura` y `#que-ganas` abren directamente cada diálogo. |
 | `producto.html` | **Cómo funciona BEEF**: la explicación 3D de antes (CLEAN, BATTLE, EL RING, EL SOBRE, reglas, Cook Studio) y **descargas con formulario** (comunidad) en un diálogo. |
 | `inversores.html` | Página para inversores; la presentación se descarga con un **formulario de inversores** en un diálogo. |
-| `privacidad.html` | Aviso de privacidad (versión `landing-2026-12-14`) con los tres tratamientos. Borrador pendiente de revisión legal. |
+| `privacidad.html` | Aviso de privacidad (versión `landing-2026-12-14b`) con los tres tratamientos y la lista de difusión. Borrador pendiente de revisión legal. |
+| `baja.html` + `js/baja.js` | Página «Te has dado de baja» a la que lleva el enlace de baja de los correos (`?r=ok · invalido · error · limite`). Sin formularios ni datos. |
 | `css/estilos.css` | Todos los estilos (sin estilos en línea: la CSP no permite `unsafe-inline`). |
 | `js/config.js` | URL de la función, clave publicable y `CONSENT_VERSION`. |
 | `js/api.js` | Envío al backend, modo de prueba, resumen del navegador (`ua`). |
@@ -28,7 +29,9 @@ Publicada en: https://beef-app.github.io/beef-landing/
 | `assets/` | Logo, favicon, icono de Apple e imagen Open Graph (1200×630). |
 | `supabase/signups.sql` | Copia documental de la tabla **antigua** `signups` (lista de espera retirada, consentimiento `landing-2026-12-08`). No la ejecutes. |
 | `supabase/functions/landing/index.ts` | Código de la Edge Function `landing` (formularios + correos de bienvenida). |
-| `supabase/functions/landing/emails.ts` | Los 3 correos de bienvenida (HTML + texto plano). Módulo puro: no envía nada. |
+| `supabase/functions/landing/emails.ts` | Los 3 correos de bienvenida, la plantilla de los envíos de la lista y la confirmación de baja (HTML + texto plano). Módulo puro: no envía nada. Lo usan las dos funciones. |
+| `supabase/functions/difusion/index.ts` | Edge Function `difusion`: tarea cada 10 minutos (BAJA por respuesta + cola de envíos de la lista). |
+| `supabase/migrations/2026-12-14_difusion.sql` | Lista de difusión: tablas `difusion`, `difusion_envios`, `difusion_entregas`, `difusion_eventos`, vista `difusion_resumen`, funciones SQL y tarea `pg_cron`. Aplicada el 14/12/2026 (migraciones `difusion`, `difusion_cierre`, `difusion_pg_net_schema`). |
 | `supabase/migrations/2026-12-14_email_log.sql` | Tabla `email_log` (registro de envíos). Aplicada en Supabase el 14/12/2026 (función `landing` v3 desplegada ese día). |
 | `tools/servidor-local.mjs` | Servidor local: `node tools/servidor-local.mjs` → http://localhost:4400 (no se publica). |
 | `tools/emails-preview.mjs` | Vistas previas de los correos: `node tools/emails-preview.mjs` → `emails/` (no se publica). |
@@ -75,8 +78,9 @@ Cuando alguien envía un formulario **y es un registro nuevo**, la función mand
 - Los enlaces de los PDF del correo son temporales y **caducan a los 7 días** (los de la web siguen siendo de 10 minutos).
 - El correo se manda **después** de guardar el registro y **sin retrasar** la respuesta de la web. Si falla, la persona no ve ningún error: queda anotado en `email_log`.
 - Remitente y «Responder a»: `BEEF <launch.beefapp@gmail.com>`. Las respuestas (incluido «BAJA») llegan a esa bandeja.
-- **BAJA**: el pie dice que respondan con «BAJA». Hay que atenderlo a mano (poner `marketing_opt_in = false` o borrar el registro, según pida).
-- Instagram sale siempre (@beefapp.live). **TikTok** solo aparecerá cuando se rellene `TIKTOK_HANDLE` en `emails.ts` (hoy vacío) y se vuelva a desplegar.
+- **BAJA**: el pie lleva un **enlace de baja** (abre `baja.html` con el botón «Confirmar baja») y la opción de responder «BAJA»; las dos se procesan solas (ver «Lista de difusión»). Si la dirección está de baja, **no se le envía ni la bienvenida** (`email_log`: `skipped` / `baja`).
+- Cabeceras: `List-Unsubscribe` (enlace https + mailto) y `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (Gmail y otros muestran «Cancelar suscripción»).
+- Redes en los correos: Instagram @beefapp.live y TikTok @beef.app (`INSTAGRAM_HANDLE` / `TIKTOK_HANDLE` en `emails.ts`; si cambian, hay que volver a desplegar `landing` **y** `difusion`).
 - Para ver cómo quedan sin enviar nada: `node tools/emails-preview.mjs` y abre `emails/preview-*.html`.
 
 ### Los dos secretos que hay que crear (una sola vez)
@@ -110,6 +114,69 @@ select kind, status, count(*) from email_log group by 1, 2 order by 1, 2;
 `status`: `sent` (Gmail lo aceptó) · `failed` (mira `error`: p. ej. `Invalid login` = secreto mal puesto; `sign_failed` = no se pudo firmar el PDF) · `skipped` (faltan los secretos).
 La tabla no guarda correos: para saber a quién iba, cruza `lead_id` con la tabla de `lead_table`
 (p. ej. `select email from leads_investors where id = 12;`). `sent` significa que Gmail lo aceptó, no que llegara a la bandeja de entrada.
+
+## Lista de difusión (novedades) y BAJA automática
+
+**Quién entra**: todo correo que envía cualquiera de los tres formularios entra en la tabla `difusion`.
+**Quién recibe novedades**: solo `status = activo`, que exige `consent_marketing = true` (marcó «Quiero recibir novedades de BEEF»).
+Es la regla del art. 21 de la LSSI: sin consentimiento previo y expreso no se envían comunicaciones comerciales.
+
+| `status` | Qué significa | ¿Recibe envíos? |
+|---|---|---|
+| `activo` | Marcó la casilla de novedades | Sí |
+| `sin_consentimiento` | No la marcó | **Nunca** (se guarda, no se le escribe) |
+| `baja` | Pidió no recibir más (`baja_at`, `baja_via` = `respuesta` · `enlace` · `manual`) | **Nunca**, ni la bienvenida |
+
+- Si alguien `sin_consentimiento` vuelve a enviar un formulario **con** la casilla, pasa a `activo` (se guardan fecha, versión y formulario: `consent_at`, `consent_version`, `consent_source`).
+- Un formulario posterior **sin** la casilla no le quita el consentimiento (dejar una casilla opcional sin marcar no es una baja).
+- Quien está de `baja` **sigue de baja** aunque vuelva a rellenar un formulario con la casilla marcada.
+- El correo solo se guarda en `difusion` (además de en la tabla del formulario). `difusion_eventos` y `email_log` no guardan direcciones.
+
+### Cómo enviar un correo a la lista
+
+1. Supabase → proyecto **beef-landing** → **Table Editor** → `difusion_envios` → **Insert row**.
+2. Rellena `asunto`, `html` (solo el contenido: `<p>…</p>`, `<strong>`, enlaces `<a href="https://…">`) y `texto` (lo mismo en texto plano). La plantilla de BEEF, el pie legal (remitente, por qué lo recibe, enlace de baja, «responde BAJA», privacidad, +18) y el enlace de baja personal se añaden solos.
+3. Pon `estado` = **`prueba`** y guarda. En los 10 minutos siguientes llega a `launch.beefapp@gmail.com` con el asunto `[PRUEBA] …` y la fila vuelve a `borrador` (en `notas` queda cuándo se envió). En la prueba el enlace de baja es de ejemplo: abre «Enlace no válido» y no da de baja a nadie.
+4. Cuando esté bien, cambia `estado` a **`enviar`**. Pasa a `enviando` y sale en tandas: **80 por pasada (cada 10 min) y 400 cada 24 h** como máximo (Gmail permite unos 500 al día contando la bienvenida y lo que envíes a mano). Al acabar queda `enviado` con `enviados` / `errores`.
+5. Para pararlo: `estado` = `cancelado`. Nadie recibe dos veces el mismo envío (`difusion_entregas`); si se corta, sigue donde iba. Si Gmail da error de límite, la tanda se para y se reintenta en la siguiente pasada.
+
+Antes de enviar, mira cuántos lo recibirán: `select * from difusion_resumen;` (fila `recibiran_difusion`).
+
+### Cómo funciona la BAJA
+
+- **Enlace de baja** (en todos los correos): `…/functions/v1/landing?action=baja&t=<código>`. Abrirlo **no** da de baja: lleva a `baja.html?t=…` con el botón **«Confirmar baja»** (así los antivirus y filtros de correo que abren los enlaces para revisarlos no dan de baja a nadie, como recomienda RFC 8058). Al pulsar el botón se da de baja (`baja_via = enlace`) y se ve «Baja hecha».
+- **«Cancelar suscripción» de Gmail y otros** (cabecera `List-Unsubscribe-Post`, RFC 8058): un POST de un clic que da de baja directamente.
+- **Responder «BAJA»**: cada 10 minutos la función `difusion` mira por IMAP los correos **no leídos** de los últimos 14 días de la bandeja de entrada. Si el asunto o las primeras líneas dicen «BAJA» (da igual mayúsculas o tildes: «baja.», «Baja por favor», «darme de baja») y el remitente (o el mismo sin `+etiqueta`) está en la lista: lo da de baja (`baja_via = respuesta`), pone la etiqueta de Gmail **«BEEF/Bajas procesadas»**, lo marca como leído y le envía **un** correo «Baja confirmada».
+- Remitentes que no están en la lista, mensajes sin «BAJA», respuestas automáticas (fuera de la oficina…) y personas que ya estaban de baja: **no se tocan** (siguen sin leer, para que los mires tú).
+- Ojo: «estoy de baja» (médica) en un mensaje de alguien de la lista también cuenta como BAJA. Es intencionado: ante la duda, se deja de escribir.
+- Autoprueba (solo para probar): un correo enviado **desde** `launch.beefapp@gmail.com` a sí mismo con el asunto empezando por `[PRUEBA-BAJA]` usa la dirección de «Responder a». El resto de correos propios se ignoran.
+
+### Dónde ver quién está de baja
+
+- Table Editor → `difusion` → filtro `status` = `baja` (columnas `baja_at`, `baja_via`).
+- SQL: `select email, baja_at, baja_via from difusion where status = 'baja' order by baja_at desc;`
+- Resumen: `select * from difusion_resumen;` · Registro de la tarea (solo cuentas): `select * from difusion_eventos order by created_at desc limit 50;`
+- **Baja manual** (te la piden por otra vía): en `difusion`, cambia `status` a `baja` (fecha y `baja_via = manual` se ponen solas). Si no estaba en la lista: inserta una fila con `email` y `status = baja`.
+- **No borres** filas en `baja`: son las que impiden volver a escribirle. Bórrala solo si la persona pide que se borren sus datos (y entonces borra también sus filas de los formularios).
+
+### Volver a darse de alta (regla)
+
+Nunca es automático. Solo si la persona lo pide **de forma expresa** (por ejemplo, por escrito a `launch.beefapp@gmail.com`) y guardas esa petición:
+
+```sql
+update difusion set status = 'activo', consent_marketing = true, consent_at = now(),
+  consent_source = 'manual', consent_version = 'landing-2026-12-14b', baja_at = null, baja_via = null
+where email = 'correo@ejemplo.com';
+```
+
+### La tarea automática (cada 10 minutos)
+
+- `pg_cron` (tarea `difusion-cada-10-min`, `*/10 * * * *`) llama con `pg_net` a la Edge Function `difusion` (`verify_jwt = true`).
+- Credenciales en **Vault** (no en el código): `difusion_cron_jwt` (clave anon, pública, para pasar `verify_jwt`) y `difusion_cron_secret` (secreto aleatorio que la función comprueba con `difusion_cron_ok`). No hace falta crear secretos nuevos en la función: usa `GMAIL_USER` y `GMAIL_APP_PASSWORD`.
+- Las dos partes (BAJA por IMAP y envíos) son independientes: si una falla, la otra sigue. Cada pasada dura como mucho ~50 s.
+- Ver las últimas ejecuciones: `select status, return_message, start_time from cron.job_run_details order by start_time desc limit 10;` y las respuestas: `select status_code, content, created from net._http_response order by id desc limit 10;`
+- Pararla: `select cron.unschedule('difusion-cada-10-min');` (para volver a programarla, copia el `cron.schedule` de la migración).
+- Si algún día se desactivan las claves «legacy» (JWT) del proyecto, la tarea dejará de pasar `verify_jwt`: habrá que guardar en Vault otra clave JWT válida con el nombre `difusion_cron_jwt`.
 
 ## Cómo ver los datos
 

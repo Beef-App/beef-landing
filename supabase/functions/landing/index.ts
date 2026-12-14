@@ -1,9 +1,14 @@
 // BEEF landing: candidaturas de creadores y descargas de presentaciones a cambio de datos.
 // Publica (sin JWT): valida todo aqui y escribe con la clave de servicio mediante funciones SQL.
 // Tras guardar un registro NUEVO envia un correo de bienvenida por Gmail SMTP (465) en segundo plano.
+// Cada formulario apunta el correo en la lista de difusion (public.difusion, funcion difusion_upsert);
+// si la direccion esta dada de baja no se le envia nada, ni la bienvenida.
+// ?action=baja&t=<token>: GET solo lleva a baja.html con el boton «Confirmar baja» (los antivirus que abren enlaces
+// no dan de baja a nadie); la baja la hace el POST: el del boton (via=web, redirige al resultado) o el de un clic RFC 8058,
+// sin comprobar el Origin (llega desde clientes de correo), con su propio limite por IP.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6.9.16';
-import { creatorEmail, communityEmail, investorEmail, CONTACT_EMAIL, type DocKey, type Email } from './emails.ts';
+import { creatorEmail, communityEmail, investorEmail, CONTACT_EMAIL, SITE, type DocKey, type Email } from './emails.ts';
 
 // Supabase Edge Runtime: mantiene viva la tarea tras devolver la respuesta.
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -42,6 +47,17 @@ function limited(ip: string): boolean {
   hits.set(ip, arr);
   if (hits.size > 5000) hits.clear();
   return arr.length > 20;
+}
+
+// Limite aparte para los enlaces de baja: 30 cada 10 minutos por IP.
+const bajaHits = new Map<string, number[]>();
+function bajaLimited(ip: string): boolean {
+  const now = Date.now();
+  const arr = (bajaHits.get(ip) || []).filter((t) => now - t < 600_000);
+  arr.push(now);
+  bajaHits.set(ip, arr);
+  if (bajaHits.size > 5000) bajaHits.clear();
+  return arr.length > 30;
 }
 
 class Bad extends Error {
@@ -167,7 +183,7 @@ async function signedForEmail(docs: DocKey[]) {
   return out;
 }
 
-async function sendWelcome(kind: MailKind, leadId: number | null, to: string, build: () => Promise<Email>) {
+async function sendWelcome(kind: MailKind, leadId: number | null, to: string, unsub: string, build: () => Promise<Email>) {
   const t = mailer();
   if (!t) {
     console.warn('email_not_configured');
@@ -183,7 +199,10 @@ async function sendWelcome(kind: MailKind, leadId: number | null, to: string, bu
       subject: m.subject,
       text: m.text,
       html: m.html,
-      headers: { 'List-Unsubscribe': `<mailto:${CONTACT_EMAIL}?subject=BAJA>` },
+      headers: {
+        'List-Unsubscribe': `<${unsub}>, <mailto:${CONTACT_EMAIL}?subject=BAJA>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
     });
     await logEmail(kind, leadId, 'sent');
   } catch (e) {
@@ -199,12 +218,94 @@ function background(p: Promise<unknown>) {
   if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime?.waitUntil) EdgeRuntime.waitUntil(safe);
 }
 
+// ---------- Lista de difusion ----------
+
+const BAJA_ENDPOINT = 'https://smgzkyqilbkrgqbcvpcp.supabase.co/functions/v1/landing';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const unsubscribeUrl = (token: string) => `${BAJA_ENDPOINT}?action=baja&t=${encodeURIComponent(token)}`;
+
+type Lista = { status: 'activo' | 'sin_consentimiento' | 'baja'; token: string } | null;
+
+/** Apunta el correo en la lista. Nunca lanza: si falla devuelve null (y entonces no se envia la bienvenida). */
+async function listUpsert(mail: string, origen: MailKind, optIn: boolean, consentVersion: string): Promise<Lista> {
+  try {
+    const { data, error } = await admin.rpc('difusion_upsert', {
+      p_email: mail, p_origen: origen, p_opt_in: optIn, p_consent_version: consentVersion,
+    });
+    if (error) throw error;
+    const d = data as { status?: string; token?: string } | null;
+    if (!d?.token || !d?.status) throw new Error('difusion_sin_respuesta');
+    return { status: d.status as 'activo', token: d.token };
+  } catch (e) {
+    console.error('difusion_upsert_failed', (e as Error)?.message || e);
+    return null;
+  }
+}
+
+/** Tras guardar el formulario: lista de difusion y, si el registro es nuevo y no esta de baja, bienvenida. */
+async function afterWrite(
+  kind: MailKind, isNew: boolean, id: number | null,
+  p: { email: string; marketing_opt_in: boolean; consent_version: string },
+  build: (unsub: string) => Promise<Email>,
+) {
+  const lista = await listUpsert(p.email, kind, p.marketing_opt_in, p.consent_version);
+  if (!isNew) return;
+  if (!lista) { background(logEmail(kind, id, 'skipped', 'difusion_unavailable')); return; }
+  if (lista.status === 'baja') { background(logEmail(kind, id, 'skipped', 'baja')); return; }
+  const unsub = unsubscribeUrl(lista.token);
+  background(sendWelcome(kind, id, p.email, unsub, () => build(unsub)));
+}
+
+/**
+ * Paginas de la baja (navegador). Supabase sirve como text/plain el HTML de las funciones en *.supabase.co,
+ * asi que la pagina vive en la web (baja.html) y aqui solo se redirige: ?t=<token> (pedir confirmacion) o ?r=<resultado>.
+ */
+const redirect = (query: string) =>
+  new Response(null, { status: 303, headers: { Location: `${SITE}/baja.html?${query}`, 'Cache-Control': 'no-store', 'Referrer-Policy': 'strict-origin' } });
+const bajaPage = (r: 'ok' | 'invalido' | 'error' | 'limite') => redirect(`r=${r}`);
+
+/**
+ * ?action=baja&t=<token>.
+ * GET (enlace del correo): NO da de baja; lleva a baja.html?t=… con el boton «Confirmar baja». Asi los antivirus y
+ *   filtros de correo que abren los enlaces para revisarlos no dan de baja a nadie (lo que recomienda RFC 8058).
+ * POST con via=web (el boton de baja.html): da de baja y redirige al resultado.
+ * POST sin via=web (RFC 8058, «Cancelar suscripcion» de Gmail y otros, cuerpo List-Unsubscribe=One-Click): da de baja y
+ *   responde con texto corto, sin redirecciones.
+ */
+async function handleBaja(request: Request, url: URL): Promise<Response> {
+  const isPost = request.method === 'POST';
+  if (request.method !== 'GET' && !isPost) return new Response(null, { status: 405, headers: { Allow: 'GET, POST' } });
+  const plain = (status: number, body: string) =>
+    new Response(body, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
+  let body = '';
+  if (isPost) { try { body = (await request.text()).slice(0, 2000); } catch { body = ''; } }
+  const web = isPost && /(^|&)via=web(&|$)/.test(body);
+  const reply = (r: 'ok' | 'invalido' | 'error' | 'limite', status: number, text: string) => (isPost && !web ? plain(status, text) : bajaPage(r));
+  if (bajaLimited(ip)) return reply('limite', 429, 'rate');
+  const token = (url.searchParams.get('t') || '').trim();
+  if (!UUID_RE.test(token)) return reply('invalido', 404, 'invalid');
+  if (!isPost) return redirect(`t=${encodeURIComponent(token)}`);
+  try {
+    const { data, error } = await admin.rpc('difusion_baja_token', { p_token: token });
+    if (error) throw error;
+    if (data === 'invalido') return reply('invalido', 404, 'invalid');
+    try { await admin.from('difusion_eventos').insert({ tipo: 'baja_enlace', detalle: { resultado: data, via: web ? 'boton_web' : 'one-click' } }); } catch { /* solo registro */ }
+    return reply('ok', 200, 'ok');
+  } catch (e) {
+    console.error('baja_failed', (e as Error)?.message || e);
+    return reply('error', 503, 'error');
+  }
+}
+
 const leadId = (data: unknown): number | null => {
   const id = Number((data as { id?: unknown } | null)?.id);
   return Number.isFinite(id) ? id : null;
 };
 
 Deno.serve(async (request) => {
+  const url = new URL(request.url);
+  if (url.searchParams.get('action') === 'baja') return handleBaja(request, url);
   const origin = request.headers.get('origin');
   if (request.method === 'OPTIONS') {
     if (!origin || !ALLOWED_ORIGINS.has(origin)) return new Response(null, { status: 403 });
@@ -248,10 +349,8 @@ Deno.serve(async (request) => {
       };
       const { data, error } = await admin.rpc('upsert_creator_application', { p });
       if (error) throw error;
-      if (data?.updated !== true) {
-        background(sendWelcome('creator', leadId(data), p.email, async () =>
-          creatorEmail({ alias: p.alias, files: await signedForEmail(['usuarios', 'studio']) })));
-      }
+      await afterWrite('creator', data?.updated !== true, leadId(data), p, async (unsub) =>
+        creatorEmail({ alias: p.alias, files: await signedForEmail(['usuarios', 'studio']), unsubscribeUrl: unsub }));
       return json({ ok: true, updated: data?.updated === true }, 200, origin);
     }
 
@@ -273,10 +372,8 @@ Deno.serve(async (request) => {
         if (p.country && p.country.length < 2) throw new Bad('country');
         const { data, error } = await admin.rpc('upsert_lead_community', { p });
         if (error) throw error;
-        if (data?.repeat !== true) {
-          background(sendWelcome('community', leadId(data), p.email, async () =>
-            communityEmail({ profile: p.profile as string, files: await signedForEmail(docs as DocKey[]) })));
-        }
+        await afterWrite('community', data?.repeat !== true, leadId(data), p, async (unsub) =>
+          communityEmail({ profile: p.profile as string, files: await signedForEmail(docs as DocKey[]), unsubscribeUrl: unsub }));
         return json({ ok: true, repeat: data?.repeat === true, files: await signed(docs) }, 200, origin);
       }
       if (kind === 'investor') {
@@ -296,10 +393,8 @@ Deno.serve(async (request) => {
         };
         const { data, error } = await admin.rpc('upsert_lead_investor', { p });
         if (error) throw error;
-        if (data?.repeat !== true) {
-          background(sendWelcome('investor', leadId(data), p.email, async () =>
-            investorEmail({ fullName: p.full_name, organization: p.organization, files: await signedForEmail(['inversores']) })));
-        }
+        await afterWrite('investor', data?.repeat !== true, leadId(data), p, async (unsub) =>
+          investorEmail({ fullName: p.full_name, organization: p.organization, files: await signedForEmail(['inversores']), unsubscribeUrl: unsub }));
         return json({ ok: true, repeat: data?.repeat === true, files: await signed(['inversores']) }, 200, origin);
       }
       throw new Bad('kind');

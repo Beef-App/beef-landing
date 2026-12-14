@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BEEF · Baja de la lista de difusión</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#08080d">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="strict-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://smgzkyqilbkrgqbcvpcp.supabase.co https://beef-app.github.io">
+  <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="stylesheet" href="css/estilos.css">
+  <script type="module" src="js/baja.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html" aria-label="BEEF, volver a la página principal">
+        <img src="assets/beef-logo-256.webp" alt="" width="36" height="36">
+        <span>BEEF</span>
+      </a>
+      <a class="back-link" href="index.html">← Volver a la web</a>
+    </div>
+  </header>
+
+  <main id="contenido" class="doc">
+    <div class="wrap">
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Lista de difusión</p>
+      <!-- Lo rellena js/baja.js: ?t=<codigo> muestra el boton «Confirmar baja»; ?r= muestra el resultado
+           (ok | invalido | error | limite). Abrir el enlace del correo NO da de baja: solo el boton. -->
+      <h1 id="baja-titulo">Darse de baja</h1>
+      <p class="lead" id="baja-texto">Para darte de baja de la lista de difusión de BEEF, usa el enlace de cualquiera de nuestros correos o responde a uno de ellos con la palabra <strong>BAJA</strong>.</p>
+      <form id="baja-form" method="post" hidden>
+        <input type="hidden" name="via" value="web">
+        <button type="submit" class="btn btn-primary">Confirmar baja</button>
+      </form>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <p class="slogan">NO MIRES. TIRA BEEF.</p>
+      <p>© 2026 BEEF · Beta · Solo mayores de 18 · Sin cookies ni analítica.</p>
+    </div>
+  </footer>
+</body>
+</html>

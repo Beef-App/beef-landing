@@ -1,5 +1,6 @@
 // BEEF landing: correos automaticos de bienvenida ("infografia" en HTML apto para correo).
 // Modulo puro: no envia nada, no lee secretos y no depende de Deno. Devuelve {subject, preheader, html, text}.
+// Lo usan la funcion landing (bienvenida) y la funcion difusion (envios de la lista y confirmacion de baja).
 // Reglas: tablas + CSS en linea, sin JS, sin fuentes externas, sin imagenes de fondo, ancho maximo 600 px.
 // Todo valor que viene del usuario pasa por esc() en el HTML y por oneLine() en el asunto.
 
@@ -193,15 +194,38 @@ function socialText(): string {
   return socials().map((s) => `- ${s.name} ${s.handle}: ${s.url}`).join('\n');
 }
 
-interface FooterOpts { why: string; usted: boolean; disclaimer?: string }
+interface FooterOpts { why: string; usted: boolean; disclaimer?: string; unsubscribeUrl?: string | null }
+
+/** Frase de baja: enlace a la pagina de baja (si lo hay) y la opcion de responder BAJA. */
+function stopHtml(o: FooterOpts): string {
+  const b = '<strong style="color:' + C.muted + ';">BAJA</strong>';
+  const a = (label: string) => `<a href="${esc(o.unsubscribeUrl)}" target="_blank" style="color:${C.violetL};text-decoration:underline;">${label}</a>`;
+  if (o.unsubscribeUrl) {
+    return o.usted
+      ? `Si no desea recibir más correos, ${a('dese de baja aquí')} o responda a este con la palabra ${b}.`
+      : `Si no quieres recibir más correos, ${a('date de baja aquí')} o responde a este con la palabra ${b}.`;
+  }
+  return o.usted
+    ? `Si no desea recibir más correos, responda a este con la palabra ${b}.`
+    : `Si no quieres recibir más correos, responde a este con la palabra ${b}.`;
+}
+
+function stopText(o: FooterOpts): string {
+  if (o.unsubscribeUrl) {
+    return o.usted
+      ? `Si no desea recibir más correos, dese de baja en ${o.unsubscribeUrl} o responda a este con la palabra BAJA.`
+      : `Si no quieres recibir más correos, date de baja en ${o.unsubscribeUrl} o responde a este con la palabra BAJA.`;
+  }
+  return o.usted
+    ? 'Si no desea recibir más correos, responda a este con la palabra BAJA.'
+    : 'Si no quieres recibir más correos, responde a este con la palabra BAJA.';
+}
+
 function footerHtml(o: FooterOpts): string {
-  const stop = o.usted
-    ? 'Si no desea recibir más correos, responda a este con la palabra <strong style="color:' + C.muted + ';">BAJA</strong>.'
-    : 'Si no quieres recibir más correos, responde a este con la palabra <strong style="color:' + C.muted + ';">BAJA</strong>.';
   const s = `font-family:${BODY};font-size:12px;line-height:1.55;color:${C.dim};`;
   return `<tr><td class="px" style="padding:8px 28px 32px;border-top:1px solid ${C.line};">
 ${o.disclaimer ? `<p style="margin:16px 0 10px;${s}">${o.disclaimer}</p>` : ''}
-<p style="margin:16px 0 10px;${s}">${o.why} ${stop}</p>
+<p style="margin:16px 0 10px;${s}">${o.why} ${stopHtml(o)}</p>
 <p style="margin:0 0 10px;${s}">${o.usted ? 'Cómo tratamos sus datos' : 'Cómo tratamos tus datos'}: <a href="${PRIVACY_URL}" target="_blank" style="color:${C.violetL};text-decoration:underline;">aviso de privacidad</a> · Contacto: <a href="mailto:${CONTACT_EMAIL}" style="color:${C.violetL};text-decoration:underline;">${CONTACT_EMAIL}</a></p>
 <p style="margin:0;${s}font-weight:700;">Solo mayores de 18.${o.usted ? '' : ' · BEEF es gratis; Beef es su moneda virtual y no es criptomoneda.'}</p>
 </td></tr>`;
@@ -209,13 +233,10 @@ ${o.disclaimer ? `<p style="margin:16px 0 10px;${s}">${o.disclaimer}</p>` : ''}
 
 function footerText(o: FooterOpts): string {
   const strip = (h: string) => h.replace(/<[^>]+>/g, '');
-  const stop = o.usted
-    ? 'Si no desea recibir más correos, responda a este con la palabra BAJA.'
-    : 'Si no quieres recibir más correos, responde a este con la palabra BAJA.';
   return [
     '---',
     o.disclaimer ? strip(o.disclaimer) : '',
-    `${strip(o.why)} ${stop}`,
+    `${strip(o.why)} ${stopText(o)}`,
     `Aviso de privacidad: ${PRIVACY_URL}`,
     `Contacto: ${CONTACT_EMAIL}`,
     o.usted ? 'Solo mayores de 18.' : 'Solo mayores de 18. BEEF es gratis; Beef es su moneda virtual y no es criptomoneda.',
@@ -290,7 +311,7 @@ function sortDocs(files: DocLink[], order: DocKey[]): DocLink[] {
 
 // ---------- A. Creador: candidatura nueva a THE FIRST 100 ----------
 
-export function creatorEmail(input: { alias: string; files: DocLink[] }): Email {
+export function creatorEmail(input: { alias: string; files: DocLink[]; unsubscribeUrl?: string | null }): Email {
   const alias = oneLine(input.alias, 40) || 'Hola';
   const a = esc(alias);
   const files = sortDocs(input.files, ['usuarios', 'studio']);
@@ -356,7 +377,7 @@ ${columns([
     preheader,
     badge: 'THE FIRST 100 · BETA · +18',
     rows,
-    footer: footerHtml({ why, usted: false }),
+    footer: footerHtml({ why, usted: false, unsubscribeUrl: input.unsubscribeUrl }),
   });
 
   const text = [
@@ -393,7 +414,7 @@ ${columns([
     'Equipo BEEF',
     'NO MIRES. TIRA BEEF.',
     '',
-    footerText({ why, usted: false }),
+    footerText({ why, usted: false, unsubscribeUrl: input.unsubscribeUrl }),
   ].join('\n');
 
   return { subject, preheader, html, text };
@@ -413,7 +434,7 @@ const COMMUNITY_COPY: Record<Profile, { subjectTail: string; title: string; lead
   other: { subjectTail: 'y lo que viene', title: 'Gracias por querer conocer BEEF.', lead: 'Te dejamos aquí lo que pediste, por si se te escapó la descarga o quieres volver a mirarlo.' },
 };
 
-export function communityEmail(input: { profile: string; files: DocLink[] }): Email {
+export function communityEmail(input: { profile: string; files: DocLink[]; unsubscribeUrl?: string | null }): Email {
   const profile = (Object.keys(COMMUNITY_COPY) as Profile[]).includes(input.profile as Profile) ? (input.profile as Profile) : 'other';
   const copy = COMMUNITY_COPY[profile];
   const files = sortDocs(input.files, ['usuarios', 'studio']);
@@ -482,7 +503,7 @@ ${button(APPLY_URL, profile === 'agency' ? 'Ver THE FIRST 100' : 'Optar a THE FI
     preheader,
     badge: 'BETA · +18',
     rows,
-    footer: footerHtml({ why, usted: false }),
+    footer: footerHtml({ why, usted: false, unsubscribeUrl: input.unsubscribeUrl }),
   });
 
   const text = [
@@ -515,7 +536,7 @@ ${button(APPLY_URL, profile === 'agency' ? 'Ver THE FIRST 100' : 'Optar a THE FI
     'Equipo BEEF',
     'NO MIRES. TIRA BEEF.',
     '',
-    footerText({ why, usted: false }),
+    footerText({ why, usted: false, unsubscribeUrl: input.unsubscribeUrl }),
   ].join('\n');
 
   return { subject, preheader, html, text };
@@ -523,7 +544,7 @@ ${button(APPLY_URL, profile === 'agency' ? 'Ver THE FIRST 100' : 'Optar a THE FI
 
 // ---------- C. Inversores: descarga nueva (usted) ----------
 
-export function investorEmail(input: { fullName: string; organization?: string | null; files: DocLink[] }): Email {
+export function investorEmail(input: { fullName: string; organization?: string | null; files: DocLink[]; unsubscribeUrl?: string | null }): Email {
   const name = oneLine(input.fullName, 80);
   const org = oneLine(input.organization || '', 100);
   const deck = sortDocs(input.files, ['inversores'])[0];
@@ -591,7 +612,7 @@ ${P(`Si quiere profundizar, <strong style="color:${C.text};">responda a este cor
     preheader,
     badge: 'INVERSORES · BETA',
     rows,
-    footer: footerHtml({ why, usted: true, disclaimer }),
+    footer: footerHtml({ why, usted: true, disclaimer, unsubscribeUrl: input.unsubscribeUrl }),
   });
 
   const text = [
@@ -626,8 +647,74 @@ ${P(`Si quiere profundizar, <strong style="color:${C.text};">responda a este cor
     'Atentamente,',
     'Equipo BEEF',
     '',
-    footerText({ why, usted: true, disclaimer }),
+    footerText({ why, usted: true, disclaimer, unsubscribeUrl: input.unsubscribeUrl }),
   ].join('\n');
 
+  return { subject, preheader, html, text };
+}
+
+// ---------- D. Lista de difusion: envio (novedades, solo con consentimiento) ----------
+
+export const SENDER_NAME = 'BEEF APP';
+export const DIFUSION_WHY = 'Te escribimos porque aceptaste recibir novedades de BEEF al rellenar un formulario en nuestra web.';
+
+/**
+ * Envuelve el cuerpo que escribe el propietario (difusion_envios.html / texto) en la plantilla de BEEF
+ * con el pie legal: remitente, por que lo recibe, enlace de baja, responder BAJA, privacidad y +18.
+ * El HTML del cuerpo lo escribe el propietario (contenido de confianza): no se escapa.
+ */
+export function difusionEmail(input: { asunto: string; html: string; texto: string; unsubscribeUrl: string | null }): Email {
+  const subject = oneLine(input.asunto, 150) || 'Novedades de BEEF';
+  const preheader = oneLine(input.texto, 120);
+  const why = `Remitente: ${SENDER_NAME} (${CONTACT_EMAIL}). ${DIFUSION_WHY}`;
+  const rows = [
+    row(`${KICKER('Novedades de BEEF', C.red)}
+<div style="font-family:${BODY};font-size:16px;line-height:1.55;color:${C.muted};">${input.html}</div>`, 24),
+    row(signoff(false), 26),
+  ].join('\n');
+  const html = shell({
+    title: subject,
+    preheader,
+    badge: 'NOVEDADES · +18',
+    rows,
+    footer: footerHtml({ why, usted: false, unsubscribeUrl: input.unsubscribeUrl }),
+  });
+  const text = [
+    input.texto.trim(),
+    '',
+    'Nos vemos dentro,',
+    'Equipo BEEF',
+    '',
+    footerText({ why, usted: false, unsubscribeUrl: input.unsubscribeUrl }),
+  ].join('\n');
+  return { subject, preheader, html, text };
+}
+
+// ---------- E. Confirmacion de baja (mensaje de servicio, uno solo) ----------
+
+export function bajaConfirmadaEmail(): Email {
+  const subject = 'Baja confirmada';
+  const preheader = 'No te enviaremos más novedades de BEEF.';
+  const s = `font-family:${BODY};font-size:12px;line-height:1.55;color:${C.dim};`;
+  const rows = [
+    row(`${KICKER('Lista de difusión', C.violetL)}
+${h1('Baja confirmada.')}
+${P('Hemos dado de baja esta dirección de la lista de difusión de BEEF. No te enviaremos más novedades.')}
+${P(`Tus datos del formulario se conservan según el <a href="${PRIVACY_URL}" target="_blank" style="color:${C.violetL};text-decoration:underline;">aviso de privacidad</a>. Si quieres que los borremos, escríbenos a <a href="mailto:${CONTACT_EMAIL}" style="color:${C.violetL};text-decoration:underline;">${CONTACT_EMAIL}</a>.`)}
+${P('No hace falta que respondas a este correo.', 'font-size:14px;')}`, 24),
+  ].join('\n');
+  const footer = `<tr><td class="px" style="padding:8px 28px 32px;border-top:1px solid ${C.line};">
+<p style="margin:16px 0 0;${s}">Remitente: ${SENDER_NAME} (${CONTACT_EMAIL}). Mensaje de servicio: confirma tu baja y no es publicidad.</p>
+</td></tr>`;
+  const html = shell({ title: subject, preheader, badge: 'BAJA', rows, footer });
+  const text = [
+    'Baja confirmada.',
+    '',
+    'Hemos dado de baja esta dirección de la lista de difusión de BEEF. No te enviaremos más novedades.',
+    `Tus datos del formulario se conservan según el aviso de privacidad (${PRIVACY_URL}). Si quieres que los borremos, escríbenos a ${CONTACT_EMAIL}.`,
+    '',
+    '---',
+    `Remitente: ${SENDER_NAME} (${CONTACT_EMAIL}). Mensaje de servicio: confirma tu baja y no es publicidad.`,
+  ].join('\n');
   return { subject, preheader, html, text };
 }
