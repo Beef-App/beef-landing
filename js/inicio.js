@@ -1,8 +1,9 @@
-// THE FIRST 100 — arranque de la portada: formulario de candidatura y pirámide guiada por el scroll.
+// THE FIRST 100 — portada de una sola pantalla: diálogos (candidatura y «Qué ganas») y filete 3D de fondo.
 import { commonFields } from './api.js';
 import { propagateUtm } from './utm.js';
 import { wireForm, wireCounter, rule, showStatus } from './forms.js';
 import { compact } from './descargas.js';
+import { makeModal } from './modal.js';
 
 propagateUtm();
 
@@ -63,67 +64,40 @@ if (form) {
         showStatus(form, 'ok', 'Candidatura enviada. Ya estás en la pelea.',
           `Enviarla no garantiza la plaza: leeremos cada candidatura y escribiremos a los seleccionados a ${body.email}.`);
       }
-      pyramid?.celebrate();
+      scene?.celebrate();
     },
   });
 }
 
-/* ---------- Pirámide guiada por el scroll ---------- */
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+/* ---------- Diálogos ---------- */
+const applyDialog = document.getElementById('apply-dialog');
+const gainsDialog = document.getElementById('gains-dialog');
+const applyModal = applyDialog ? makeModal(applyDialog) : null;
+const gainsModal = gainsDialog ? makeModal(gainsDialog) : null;
+
+function openApply(from) {
+  if (!applyModal) return;
+  if (gainsDialog?.open) {
+    // Desde «Qué ganas»: al cerrar la candidatura, el foco vuelve al botón principal.
+    gainsModal.close();
+    from = document.getElementById('quiero');
+  }
+  applyModal.open(from);
+}
+document.querySelectorAll('[data-open-apply]').forEach((b) => b.addEventListener('click', () => openApply(b)));
+document.querySelectorAll('[data-open-gains]').forEach((b) => b.addEventListener('click', () => gainsModal?.open(b)));
+
+// Enlaces desde otras páginas (index.html#candidatura) abren directamente la candidatura.
+function fromHash() {
+  if (location.hash === '#candidatura' && !applyDialog?.open) openApply(document.getElementById('quiero'));
+  else if (location.hash === '#que-ganas' && !gainsDialog?.open) gainsModal?.open(document.querySelector('[data-open-gains]'));
+}
+addEventListener('hashchange', fromHash);
+fromHash();
+
+/* ---------- Filete 3D de fondo (opcional): tocar el vacío tira Beef ---------- */
 const root = document.body;
-const hero = document.querySelector('.hero');
-const section = document.getElementById('piramide');
-const levels = [...document.querySelectorAll('[data-level]')];
-const htmlLevels = [...document.querySelectorAll('[data-piramide] li')];
-const meter = document.querySelector('[data-level-meter]');
-let pyramid = null;
-let lastTop = -2;
-
-function measure() {
-  const vh = innerHeight;
-  const mid = vh * 0.6;
-  const lit = levels.map((a) => {
-    const r = a.getBoundingClientRect();
-    return clamp((mid - r.top) / Math.max(Math.min(r.height * 0.5, vh * 0.35), 1));
-  });
-  let top = -1;
-  lit.forEach((v, i) => { if (v > 0.5) top = i; });
-  const s = section.getBoundingClientRect();
-  const inPyr = s.top < vh * 0.7 && s.bottom > vh * 0.45;
-  const heroOn = hero.getBoundingClientRect().bottom > vh * 0.2;
-  const mobile = innerWidth < 960;
-  return { lit, top, inPyr, heroOn, mobile, side: s.top < vh * 0.75 ? -1 : 1 };
-}
-
-let ticking = false;
-function onScroll() {
-  if (ticking) return;
-  ticking = true;
-  requestAnimationFrame(() => {
-    ticking = false;
-    const m = measure();
-    if (m.top !== lastTop) {
-      lastTop = m.top;
-      htmlLevels.forEach((li) => {
-        const i = Number(li.dataset.n) - 1;
-        li.classList.toggle('on', i <= m.top);
-        li.classList.toggle('now', i === m.top);
-      });
-      levels.forEach((a, i) => a.classList.toggle('is-active', i === m.top));
-      if (meter) meter.textContent = m.top >= 0 ? `Nivel ${m.top + 1} de 6` : 'Empieza abajo';
-    }
-    if (pyramid) {
-      const visible = m.mobile ? m.inPyr : (m.inPyr || m.heroOn);
-      pyramid.setFaded(!visible);
-      pyramid.setState({ lit: m.lit, side: m.side, fy: m.mobile ? 0.27 : 0.5 });
-    }
-  });
-}
-if (section) {
-  addEventListener('scroll', onScroll, { passive: true });
-  addEventListener('resize', onScroll);
-  onScroll();
-}
+let scene = null;
 
 function can3D() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
@@ -135,20 +109,27 @@ function can3D() {
 }
 
 async function start3D() {
-  if (!section || !can3D()) return;
+  if (!can3D()) return;
   try {
-    const mod = await import('./pyramid.js');
+    const mod = await import('./scene.js');
     const canvas = document.getElementById('escena');
     const light = matchMedia('(max-width: 959px), (pointer: coarse)').matches;
-    pyramid = mod.createPyramid(canvas, { light });
+    scene = mod.createScene(canvas, { light });
+    scene.setScroll(0, { first100: 0 }, ['first100']);
     root.classList.remove('no-3d');
     root.classList.add('has-3d');
-    lastTop = -2;
-    onScroll();
-    addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') pyramid?.setPointer(e.clientX, e.clientY); }, { passive: true });
-    document.addEventListener('visibilitychange', () => pyramid?.setRunning(!document.hidden));
+    const interactive = 'a, button, input, label, select, textarea, dialog, .one-copy, .one-top, .one-foot';
+    addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') scene?.setPointer(e.clientX, e.clientY); }, { passive: true });
+    addEventListener('click', (e) => {
+      if (!scene || e.target.closest(interactive)) return;
+      scene.throwAt(e.clientX, e.clientY);
+    });
+    document.addEventListener('visibilitychange', () => scene?.setRunning(!document.hidden));
+    const pause = () => scene?.setRunning(!document.hidden && !applyDialog?.open && !gainsDialog?.open);
+    [applyDialog, gainsDialog].forEach((d) => d?.addEventListener('close', pause));
+    document.querySelectorAll('[data-open-apply], [data-open-gains]').forEach((b) => b.addEventListener('click', () => setTimeout(pause, 0)));
     matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', (ev) => {
-      if (ev.matches && pyramid) { pyramid.dispose(); pyramid = null; root.classList.remove('has-3d'); root.classList.add('no-3d'); }
+      if (ev.matches && scene) { scene.dispose(); scene = null; root.classList.remove('has-3d'); root.classList.add('no-3d'); }
     });
   } catch {
     root.classList.add('no-3d');

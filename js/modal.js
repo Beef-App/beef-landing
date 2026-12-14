@@ -18,6 +18,8 @@ export function makeModal(dialog) {
     else if (!e.shiftKey && (active === last || !dialog.contains(active))) { e.preventDefault(); first.focus(); }
   });
   dialog.addEventListener('close', () => {
+    // Si se ha abierto otro diálogo encima (p. ej. «Qué ganas» → candidatura), no le robamos el foco.
+    if (document.querySelector('dialog[open]')) return;
     document.documentElement.classList.remove('modal-open');
     if (opener && document.contains(opener)) opener.focus();
   });

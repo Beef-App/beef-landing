@@ -13,9 +13,13 @@ const rand = (a, b) => a + Math.random() * (b - a);
    side: -1 izquierda / 0 centro / +1 derecha (escritorio). fy: altura en pantalla (móvil, 0 = arriba).
    aX..aCook y bX..bCook: filetes A y B. env: sobre. bars: barras de Studio. ropes: cuerdas del ring. div: divisoria A|B.
    shield: escudo de reglas. rain: ritmo de lanzamientos. mode: a quién se tira. */
-const BASE = { side: 1, fy: 0.38, s: 1, ms: 1, aX: 0, aY: 0, aS: 1, aRot: 0.35, aCook: 0, bX: 1.6, bS: 0, bCook: 0, env: 0, bars: 0, ropes: 0, div: 0, shield: 0, rain: 0, mode: 'rain', speaker: 0, seal: 0, grow: 0 };
+const BASE = { side: 1, fy: 0.38, s: 1, ms: 1, mx: 0, aX: 0, aY: 0, aS: 1, aRot: 0.35, aCook: 0, bX: 1.6, bS: 0, bCook: 0, env: 0, bars: 0, ropes: 0, div: 0, shield: 0, rain: 0, mode: 'rain', speaker: 0, seal: 0, grow: 0 };
 const POSES = {
   hero: (p) => ({ side: 1, fy: 0.15, s: 1.12, ms: 0.52, aRot: 0.3, rain: 1, mode: 'rain' }),
+  // Portada THE FIRST 100 (una sola pantalla): filete a la derecha; en móvil solo lluvia de objetos de fondo.
+  first100: (p) => (innerWidth < 960
+    ? { side: 0, fy: 0.5, ms: 0.6, aS: 0, rain: 1.4, mode: 'rain' }
+    : { side: 1, s: 1.08, aRot: 0.3, rain: 0.9, mode: 'a' }),
   intro: (p) => ({ side: 1, s: 1, aRot: 0.9 + p * 1.2, rain: 0.35, mode: 'rain' }),
   clean: (p) => ({ side: -1, s: 1.05, aRot: 0.25, aCook: clamp((p - 0.12) / 0.7), rain: 1.2, mode: 'a' }),
   battle: (p) => ({ side: 1, s: 0.95, aX: -1.55, aS: 0.72, bX: 1.55, bS: 0.72, aRot: 0.35, aCook: 0.12 + 0.3 * p, bCook: 0.15 + 0.55 * p, div: 1, rain: 1.4, mode: 'ab' }),
@@ -400,7 +404,7 @@ export function createScene(canvas, { light = false } = {}) {
     const s = mobile ? clamp(world.w / 6.2, 0.42, 0.85) * cur.ms : clamp(world.w / 11.5, 0.62, 1.1) * cur.s;
     stage.scale.setScalar(s);
     if (mobile) {
-      stage.position.set(0, (0.5 - cur.fy) * world.h - 0.2, 0);
+      stage.position.set(cur.mx * world.w, (0.5 - cur.fy) * world.h - 0.2, 0);
     } else {
       const sx = cur.side * world.w * 0.235;
       const fy = cur.side === 0 ? cur.fy : 0.5;

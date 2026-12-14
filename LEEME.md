@@ -4,13 +4,13 @@ Web estática para GitHub Pages: campaña de captación de creadores **THE FIRST
 producto con descargas de las presentaciones (con formulario) y página para inversores.
 Sin cookies, sin analítica, sin dependencias que instalar, sin compilación.
 
-Publicada en: https://gutiguts.github.io/beef-landing/
+Publicada en: https://beef-app.github.io/beef-landing/
 
 ## Qué hay
 
 | Ruta | Qué es |
 |---|---|
-| `index.html` | **THE FIRST 100**: campaña para conseguir 100 creadores para la beta. Hero, pirámide 3D (adaptación libre de Maslow: Instinto → Seguridad → Pertenencia → Reconocimiento → Poder → Identidad) que se enciende nivel a nivel al hacer scroll, manifiesto, «Qué ganas», guiño a los haters y **formulario de candidatura** (`#candidatura`). |
+| `index.html` | **THE FIRST 100**: portada de **una sola pantalla, sin scroll** (escritorio y móvil). Gancho, promesa, los tres hechos fijos (100 plazas · 1 año de COOK STUDIO · título FOUNDING CREATOR), un único botón principal «Quiero ser uno de los 100» que abre la **candidatura en un diálogo** (hoja inferior en móvil), y botones pequeños: «Qué ganas» (diálogo), «Cómo funciona» (→ `producto.html`) y «¿Eres inversor?». De fondo, el filete 3D al que se tira Beef tocando el vacío. `index.html#candidatura` y `#que-ganas` abren directamente cada diálogo. |
 | `producto.html` | **Cómo funciona BEEF**: la explicación 3D de antes (CLEAN, BATTLE, EL RING, EL SOBRE, reglas, Cook Studio) y **descargas con formulario** (comunidad) en un diálogo. |
 | `inversores.html` | Página para inversores; la presentación se descarga con un **formulario de inversores** en un diálogo. |
 | `privacidad.html` | Aviso de privacidad (versión `landing-2026-12-14`) con los tres tratamientos. Borrador pendiente de revisión legal. |
@@ -21,14 +21,14 @@ Publicada en: https://gutiguts.github.io/beef-landing/
 | `js/modal.js` | Diálogo accesible (`<dialog>`, foco atrapado, Esc cierra, el foco vuelve al botón). |
 | `js/descargas.js` | Descargas con formulario: lanza la descarga y pinta botones «Descargar». |
 | `js/utm.js` | Lee `utm_source`/`utm_medium`/`utm_campaign` de la URL y las pasa a los enlaces internos (no guarda nada en el dispositivo). |
-| `js/inicio.js` + `js/pyramid.js` | Portada: formulario de candidatura y pirámide 3D (three.js **0.170.0** desde cdn.jsdelivr.net). |
-| `js/producto.js` + `js/scene.js` | Cómo funciona: descargas y escena 3D del filete. |
+| `js/inicio.js` | Portada: diálogos, formulario de candidatura y filete 3D de fondo (usa `js/scene.js`). |
+| `js/producto.js` + `js/scene.js` | Cómo funciona: descargas y escena 3D del filete (three.js **0.170.0** desde cdn.jsdelivr.net; la portada usa la misma escena). |
 | `js/inversores.js` | Formulario de inversores. |
 | `js/enlaces.js` | Privacidad: solo conserva las utm en los enlaces. |
 | `assets/` | Logo, favicon, icono de Apple e imagen Open Graph (1200×630). |
 | `supabase/signups.sql` | Copia documental de la tabla **antigua** `signups` (lista de espera retirada, consentimiento `landing-2026-12-08`). No la ejecutes. |
 | `tools/servidor-local.mjs` | Servidor local: `node tools/servidor-local.mjs` → http://localhost:4400 (no se publica). |
-| `capturas/` | Capturas (no se publican). Las de esta versión empiezan por `v2-`. |
+| `capturas/` | Capturas (no se publican). Las de esta versión empiezan por `v3-`. |
 
 Los PDF **ya no están en la web**: viven en un almacenamiento privado de Supabase y se sirven con
 enlaces temporales (10 minutos). Los originales están en `C:\Users\algut\Downloads\beef-marketing\presentaciones`.
@@ -37,7 +37,7 @@ enlaces temporales (10 minutos). Los originales están en `C:\Users\algut\Downlo
 
 `POST https://smgzkyqilbkrgqbcvpcp.supabase.co/functions/v1/landing`
 con cabeceras `Content-Type: application/json` y `apikey: <clave publicable>`.
-Solo acepta peticiones desde `https://gutiguts.github.io`, `http://localhost:4400` y `http://127.0.0.1:4400` (el resto, 403).
+Solo acepta peticiones desde `https://beef-app.github.io`, `http://localhost:4400` y `http://127.0.0.1:4400` (el resto, 403).
 
 | Acción | Formulario | Tabla |
 |---|---|---|
@@ -83,8 +83,9 @@ La web nunca lee esta columna: elegir a alguien no avisa a nadie automáticament
 
 ## 3D, accesibilidad y rendimiento
 
-- three.js 0.170.0 (≈ 140 KB comprimido) desde jsDelivr; el resto de la web pesa ≈ 320 KB (sin capturas ni herramientas).
-- Con `prefers-reduced-motion`, ahorro de datos, sin WebGL o sin acceso al CDN se muestra una versión estática: la pirámide en HTML/CSS se enciende igualmente al hacer scroll, y todo el contenido sigue ahí.
-- La escena se pausa con la pestaña oculta y fuera de su sección; DPR máximo 1,5; en móvil menos partículas y sin antialias.
+- three.js 0.170.0 (≈ 140 KB comprimido) desde jsDelivr; el resto de la web pesa ≈ 300 KB (sin capturas ni herramientas).
+- Con `prefers-reduced-motion`, ahorro de datos, sin WebGL o sin acceso al CDN se muestra una versión estática (logo y objetos; el botón principal deja de latir), y todo el contenido sigue ahí.
+- La escena se pausa con la pestaña oculta, con un diálogo abierto (portada) y fuera de su sección (producto); DPR máximo 1,5; en móvil menos partículas y sin antialias.
 - CSP en cada página: `script-src 'self'` (+ `https://cdn.jsdelivr.net` donde hay 3D), `connect-src 'self' https://smgzkyqilbkrgqbcvpcp.supabase.co`, `style-src 'self'`, `img-src 'self' data:`, `form-action 'none'`, `base-uri 'self'`, `object-src 'none'`.
-- Open Graph y Twitter con URL absolutas de `https://gutiguts.github.io/beef-landing/` (cámbialas si pasa a un dominio propio).
+- Open Graph y Twitter con URL absolutas de `https://beef-app.github.io/beef-landing/` (cámbialas si pasa a un dominio propio).
+- La portada debe caber en una pantalla: compruébalo a 1366×768, 1440×900, 375×667 y 390×844 (`document.scrollingElement.scrollHeight <= innerHeight`).

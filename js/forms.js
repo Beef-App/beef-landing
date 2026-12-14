@@ -46,7 +46,7 @@ export const FIELD_MESSAGES = {
 
 const STATUS = {
   busy: ['Demasiados intentos seguidos.', 'Espera un minuto y vuelve a intentarlo.'],
-  origin: ['Este formulario no se puede enviar desde aquí.', 'Ábrelo desde gutiguts.github.io/beef-landing e inténtalo de nuevo.'],
+  origin: ['Este formulario no se puede enviar desde aquí.', 'Ábrelo desde beef-app.github.io/beef-landing e inténtalo de nuevo.'],
   server: ['No hemos podido enviarlo.', 'El fallo es nuestro. Inténtalo de nuevo dentro de un rato.'],
   network: ['Sin conexión.', 'No hemos podido contactar con el servidor. Comprueba tu conexión e inténtalo otra vez.'],
   invalid: ['Algo no cuadra en los datos.', 'Revisa el formulario e inténtalo de nuevo.'],
