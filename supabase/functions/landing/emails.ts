@@ -11,9 +11,9 @@ export const PRIVACY_URL = `${SITE}/privacidad.html`;
 export const CONTACT_EMAIL = 'launch.beefapp@gmail.com';
 export const LINK_DAYS = 7;
 
-// Redes. TikTok aun no esta confirmado: mientras TIKTOK_HANDLE este vacio, no aparece en ningun correo.
+// Redes: Instagram @beefapp.live y TikTok @beef.app (confirmadas el 14/12/2026).
 export const INSTAGRAM_HANDLE = 'beefapp.live';
-export const TIKTOK_HANDLE = '';
+export const TIKTOK_HANDLE = 'beef.app';
 
 export interface Social { name: string; handle: string; url: string }
 export function socials(): Social[] {
