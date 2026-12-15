@@ -548,3 +548,10 @@ html.modal-open { overflow: hidden; }
   /* Candidatura como hoja inferior en móvil */
   .modal-sheet { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 20px 20px 0 0; max-height: 94dvh; border-bottom: 0; }
 }
+
+/* ---------- Vídeo de inversores ---------- */
+.video-inv { margin: 28px 0 8px; }
+.video-inv video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #08080d; border: 1px solid var(--line); border-radius: var(--radius); }
+.video-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.video-inv details { margin-top: 14px; }
+.video-inv summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
