@@ -2,7 +2,7 @@
 // a un almacenamiento privado, válidos 10 minutos: se lanza la descarga y además se pintan
 // botones visibles (el navegador puede bloquear la segunda descarga automática).
 import { commonFields, TEST_MODE } from './api.js';
-import { wireForm, showStatus, hideStatus, clearErrors } from './forms.js';
+import { wireForm, showStatus, hideStatus, clearErrors, spamHint } from './forms.js';
 import { makeModal } from './modal.js';
 import { LANDING_ENDPOINT } from './config.js';
 
@@ -116,7 +116,7 @@ export function initGatedDownloads({ dialog, kind, schema, build }) {
         ? 'Si alguna no arranca, pulsa su botón. Los enlaces caducan a los 10 minutos.'
         : 'Si no arranca, pulsa el botón. El enlace caduca a los 10 minutos.';
       form.classList.add('is-done');
-      showStatus(form, data.repeat ? 'dup' : 'ok', title, body, [fileButtons(files)]);
+      showStatus(form, data.repeat ? 'dup' : 'ok', title, body, [fileButtons(files), spamHint(!data.repeat)]);
     },
   });
 }

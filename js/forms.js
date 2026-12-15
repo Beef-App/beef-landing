@@ -131,6 +131,19 @@ export function showStatus(form, kind, title, body, extra = []) {
   return box;
 }
 
+/**
+ * Aviso de correo no deseado bajo un mensaje de éxito: los correos automáticos de BEEF a veces llegan a Spam.
+ * isNew: el registro es nuevo (el servidor manda la bienvenida); si no, solo se recuerda para los próximos correos.
+ */
+export function spamHint(isNew) {
+  const n = document.createElement('small');
+  n.className = 'status-spam';
+  n.textContent = isNew
+    ? 'Revisa tu correo: si en unos minutos no ves nuestro mensaje en la bandeja de entrada, busca en Spam o Promociones y márcalo como «No es spam» para no perderte los siguientes.'
+    : 'Si no encuentras nuestros correos, busca en Spam o Promociones y márcalos como «No es spam».';
+  return n;
+}
+
 function setSending(form, on, sendingLabel) {
   const btn = form.querySelector('button[type="submit"]');
   const label = btn.querySelector('.btn-label');

@@ -1,7 +1,7 @@
 // THE FIRST 100 — portada de una sola pantalla: diálogos (candidatura y «Qué ganas») y filete 3D de fondo.
 import { commonFields } from './api.js';
 import { propagateUtm } from './utm.js';
-import { wireForm, wireCounter, rule, showStatus } from './forms.js';
+import { wireForm, wireCounter, rule, showStatus, spamHint } from './forms.js';
 import { compact } from './descargas.js';
 import { makeModal } from './modal.js';
 
@@ -59,10 +59,10 @@ if (form) {
       form.classList.add('is-done');
       if (data.updated) {
         showStatus(form, 'dup', 'Candidatura actualizada.',
-          `Ya teníamos una candidatura con ${body.email}. La hemos actualizado con lo que acabas de enviar. Si te eligen, te escribiremos a ese correo.`);
+          `Ya teníamos una candidatura con ${body.email}. La hemos actualizado con lo que acabas de enviar. Si te eligen, te escribiremos a ese correo.`, [spamHint(false)]);
       } else {
         showStatus(form, 'ok', 'Candidatura enviada. Ya estás en la pelea.',
-          `Enviarla no garantiza la plaza: leeremos cada candidatura y escribiremos a los seleccionados a ${body.email}.`);
+          `Enviarla no garantiza la plaza: leeremos cada candidatura y escribiremos a los seleccionados a ${body.email}.`, [spamHint(true)]);
       }
       scene?.celebrate();
     },

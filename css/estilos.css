@@ -399,6 +399,7 @@ textarea.input { resize: vertical; min-height: 120px; line-height: 1.5; }
 .btn-file { min-height: 46px; font-size: .92rem; justify-content: flex-start; text-align: left; }
 .btn-file[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 .status-test { display: block; margin-top: 8px; color: var(--dim); font-size: .8rem; }
+.status-spam { display: block; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .12); font-size: .86rem; line-height: 1.45; }
 
 /* ---------- Producto: colores sin estilos en línea ---------- */
 .tiers li[data-tier="0"] { --tier: #5ee6ff; }
