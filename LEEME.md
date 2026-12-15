@@ -13,7 +13,9 @@ Publicada en: https://beef-app.github.io/beef-landing/
 | `index.html` | **THE FIRST 100**: portada de **una sola pantalla, sin scroll** (escritorio y móvil). Gancho, promesa, los tres hechos fijos (100 plazas · 1 año de COOK STUDIO · título FOUNDING CREATOR), un único botón principal «Quiero ser uno de los 100» que abre la **candidatura en un diálogo** (hoja inferior en móvil), y botones pequeños: «Qué ganas» (diálogo), «Cómo funciona» (→ `producto.html`) y «¿Eres inversor?». De fondo, el filete 3D al que se tira Beef tocando el vacío. `index.html#candidatura` y `#que-ganas` abren directamente cada diálogo. |
 | `producto.html` | **Cómo funciona BEEF**: la explicación 3D de antes (CLEAN, BATTLE, EL RING, EL SOBRE, reglas, Cook Studio) y **descargas con formulario** (comunidad) en un diálogo. |
 | `inversores.html` | Página para inversores; la presentación se descarga con un **formulario de inversores** en un diálogo. |
-| `privacidad.html` | Aviso de privacidad (versión `landing-2026-12-14b`) con los tres tratamientos y la lista de difusión. Borrador pendiente de revisión legal. |
+| `privacidad.html` | Aviso de privacidad (versión `landing-2026-12-15`) con los cuatro formularios y la lista de difusión. Borrador pendiente de revisión legal. |
+| `webinar.html` + `js/webinar.js` | **Webinar para creadores**: formulario, enlace personal (`#a=<código>`), reproductor y registro de lo que ve cada persona. Ver «Webinar». |
+| `js/vendor/hls.light-1.7.5.min.js` | Reproductor de vídeo HLS (hls.js 1.7.5, licencia Apache 2.0), servido desde la propia web. |
 | `baja.html` + `js/baja.js` | Página «Te has dado de baja» a la que lleva el enlace de baja de los correos (`?r=ok · invalido · error · limite`). Sin formularios ni datos. |
 | `css/estilos.css` | Todos los estilos (sin estilos en línea: la CSP no permite `unsafe-inline`). |
 | `js/config.js` | URL de la función, clave publicable y `CONSENT_VERSION`. |
@@ -33,6 +35,7 @@ Publicada en: https://beef-app.github.io/beef-landing/
 | `supabase/functions/difusion/index.ts` | Edge Function `difusion`: tarea cada 10 minutos (BAJA por respuesta + cola de envíos de la lista). |
 | `supabase/migrations/2026-12-14_difusion.sql` | Lista de difusión: tablas `difusion`, `difusion_envios`, `difusion_entregas`, `difusion_eventos`, vista `difusion_resumen`, funciones SQL y tarea `pg_cron`. Aplicada el 14/12/2026 (migraciones `difusion`, `difusion_cierre`, `difusion_pg_net_schema`). |
 | `supabase/migrations/2026-12-14_email_log.sql` | Tabla `email_log` (registro de envíos). Aplicada en Supabase el 14/12/2026 (función `landing` v3 desplegada ese día). |
+| `supabase/migrations/2026-12-15_webinar.sql` | Webinar: tablas `webinar_videos` y `webinar_registros`, vistas `webinar_quien_lo_ha_visto` y `webinar_resumen`, funciones SQL. |
 | `tools/servidor-local.mjs` | Servidor local: `node tools/servidor-local.mjs` → http://localhost:4400 (no se publica). |
 | `tools/emails-preview.mjs` | Vistas previas de los correos: `node tools/emails-preview.mjs` → `emails/` (no se publica). |
 | `emails/` | Vistas previas HTML/TXT de los correos con datos de ejemplo (ignorada por git, no se publica). |
@@ -53,6 +56,10 @@ Solo acepta peticiones desde `https://beef-app.github.io`, `http://localhost:440
 | `{action:"download", kind:"community", docs:[…], …}` | Descargas comunidad (`producto.html`) | `leads_community` |
 | `{action:"download", kind:"investor", docs:["inversores"], …}` | Descarga inversores (`inversores.html`) | `leads_investors` |
 
+| `{action:"webinar_registro", …}` | Webinar (`webinar.html`) | `webinar_registros` |
+
+El webinar usa además `webinar_entrar` y `webinar_progreso` (POST) y `?action=webinar_lista` / `?action=webinar_clave` (GET, solo con un acceso vigente).
+
 Tras guardar un registro nuevo, además, envía un correo de bienvenida (ver «Correos automáticos de bienvenida»).
 
 Todos envían además `consent: true`, `consent_version`, `marketing_opt_in`, `lang`, `ua` (p. ej. `Chrome/Windows`),
@@ -63,6 +70,24 @@ Respuestas: 200 `{ok:true, updated}` (candidatura nueva o actualizada) · 200 `{
 403 (origen no permitido) · 500. Sin red: un reintento y luego «Sin conexión».
 
 **Si cambias el texto de alguna casilla de consentimiento**, sube `CONSENT_VERSION` en `js/config.js` y la versión que cita `privacidad.html`.
+
+## Webinar
+
+**Quién lo ha visto:** Supabase → Table Editor → vista `webinar_quien_lo_ha_visto` (una fila por persona) y `webinar_resumen` (totales).
+
+| Estado | Qué significa |
+|---|---|
+| 1 · Visto completo | Ha visto al menos el 95 % del contenido. Las 7 pausas de ejercicio no cuentan |
+| 2 · Entró, no lo ha terminado | Le dio al play y no llegó al 95 %. Mira `porcentaje_visto` y `minuto_mas_lejano` |
+| 3 · Entró, no le dio al play | Abrió la página y no lo reprodujo |
+| 4 · Registrado, no ha entrado | Rellenó el formulario y no llegó a abrirse el vídeo |
+
+- Lo que se salta no cuenta como visto. La base de datos no acepta más tramos que el tiempo real que ha pasado (x2).
+- **Acceso limitado de verdad:** 7 días desde el registro (`webinar_videos.dias_acceso`, solo para registros nuevos). Si lo cambias, cambia también los textos de `webinar.html`, `js/webinar.js`, `emails.ts` y `privacidad.html`.
+- Para dar más tiempo a una persona: cambia su `caduca_at` en `webinar_registros`.
+- Con un correo ya registrado no se abre el vídeo en pantalla: se reenvía el enlace a ese correo (como mucho, una vez cada 10 minutos).
+- El vídeo está troceado y cifrado en otro repositorio (`beef-webinar`). La clave está solo en `webinar_videos.clave` y en `_fuentes/hls-clave.bin` de la carpeta del webinar. **No la subas nunca a GitHub.**
+- No es un DRM: una persona con acceso puede grabar su pantalla.
 
 ## Correos automáticos de bienvenida
 

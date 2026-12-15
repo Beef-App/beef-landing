@@ -555,3 +555,45 @@ html.modal-open { overflow: hidden; }
 .video-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
 .video-inv details { margin-top: 14px; }
 .video-inv summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
+
+/* =====================================================================
+   Webinar para creadores
+   ===================================================================== */
+.page-webinar [hidden] { display: none !important; }
+.web-reg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 470px); gap: 48px; align-items: start; padding: 44px 0 72px; }
+.web-copy { display: grid; gap: 18px; }
+.web-copy h1 { font-size: clamp(1.9rem, 1.1rem + 2.7vw, 3.2rem); }
+.web-salto { display: none; }
+.web-temario { margin: 6px 0 0; }
+.web-temario strong { font-size: 1rem; line-height: 1.35; }
+.web-temario li::before { background: var(--card-2); color: var(--yellow); }
+.web-form { display: grid; gap: 12px; }
+.web-form .form-fields { display: grid; gap: 14px; }
+.web-form .modal-title { padding: 0; }
+.web-form .status span { display: block; }
+.web-sala { max-width: 1040px; padding: 28px 0 72px; }
+.web-sala h1 { font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.1rem); }
+.web-sala h1:focus { outline: none; }
+.web-sala .video-inv { margin: 18px 0 14px; }
+.web-hasta { margin: 6px 0 0; color: var(--muted); }
+.web-progreso { display: grid; gap: 6px; }
+.web-progreso label { font-weight: 700; font-size: .95rem; }
+.web-progreso.is-complete label { color: var(--green); }
+.web-progreso progress { width: 100%; height: 10px; appearance: none; -webkit-appearance: none; border: 0; border-radius: 99px; overflow: hidden; background: var(--line); }
+.web-progreso progress::-webkit-progress-bar { background: var(--line); }
+.web-progreso progress::-webkit-progress-value { background: var(--red); transition: width .4s; }
+.web-progreso progress::-moz-progress-bar { background: var(--red); }
+.web-progreso.is-complete progress::-webkit-progress-value { background: var(--green); }
+.web-progreso.is-complete progress::-moz-progress-bar { background: var(--green); }
+.web-nota { margin: 14px 0 0; color: var(--muted); font-size: .92rem; }
+.web-nota p { margin: 0 0 10px; max-width: 62ch; }
+.web-sala .cta-100.is-now { border: 2px solid var(--yellow); }
+.btn-mini-web { border-color: var(--yellow); }
+@media (max-width: 959px) {
+  .web-reg { grid-template-columns: 1fr; gap: 28px; padding-top: 26px; }
+  .web-salto { display: inline-flex; }
+}
+@media (max-width: 560px) {
+  .web-form .form-apply { padding: 16px; }
+  .header-link-100 { display: none; }
+}

@@ -9,6 +9,10 @@ export const LOGO_URL = `${SITE}/assets/beef-logo-192.png`;
 export const PRODUCT_URL = `${SITE}/producto.html`;
 export const APPLY_URL = `${SITE}/#candidatura`;
 export const PRIVACY_URL = `${SITE}/privacidad.html`;
+export const WEBINAR_URL = `${SITE}/webinar.html`;
+/** Duracion del webinar y dias de acceso: si cambian, cambialos tambien en webinar.html y en webinar_videos. */
+export const WEBINAR_MIN = 36;
+export const WEBINAR_DAYS = 7;
 export const CONTACT_EMAIL = 'launch.beefapp@gmail.com';
 export const LINK_DAYS = 7;
 
@@ -309,6 +313,58 @@ function sortDocs(files: DocLink[], order: DocKey[]): DocLink[] {
   return order.map((k) => files.find((f) => f.doc === k)).filter((f): f is DocLink => !!f);
 }
 
+// ---------- Invitacion al webinar (va dentro de las bienvenidas a creadores) ----------
+const WEBINAR_INVITE = `${WEBINAR_URL}?utm_source=correo&utm_medium=bienvenida&utm_campaign=webinar`;
+const WEBINAR_TITLE = 'Te invitamos a nuestro webinar para creadores';
+const WEBINAR_LEAD = `Acceso limitado. En ${WEBINAR_MIN} minutos aprendes lo que necesitas saber sobre BEEF: cómo se juega un directo, los formatos, Cook Studio y quién manda en tu LIVE.`;
+const WEBINAR_HOW = `Rellenas un formulario corto y lo ves cuando quieras durante ${WEBINAR_DAYS} días. Está grabado.`;
+function webinarInvite(): string {
+  return card(`${KICKER('Webinar · acceso limitado', C.yellow)}
+${H2(WEBINAR_TITLE)}
+${P(WEBINAR_LEAD, 'font-size:15px;')}
+${button(WEBINAR_INVITE, 'Quiero ver el webinar', 'primary')}
+<p style="margin:10px 0 0;font-family:${BODY};font-size:13px;line-height:1.5;color:${C.dim};">${WEBINAR_HOW}</p>`, { border: C.yellow, bg: C.card2 });
+}
+const webinarInviteText = () => [WEBINAR_TITLE.toUpperCase(), WEBINAR_LEAD, WEBINAR_HOW, `Quiero ver el webinar: ${WEBINAR_INVITE}`, ''];
+
+// ---------- D. Webinar: enlace personal tras rellenar el formulario ----------
+export function webinarEmail(input: { alias: string; accessUrl: string; until: string; unsubscribeUrl?: string | null }): Email {
+  const alias = oneLine(input.alias, 40) || 'Hola';
+  const d = new Date(input.until);
+  const until = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }).format(d);
+  const subject = `${alias}, tu acceso al webinar de BEEF`;
+  const preheader = `Tu enlace personal funciona hasta el ${until} (hora peninsular española).`;
+  const items = ['Por qué el pique engancha y cómo usarlo a tu favor', 'Un directo en BEEF, minuto a minuto', 'BATTLE, EL RING y EL SOBRE', 'COOK STUDIO, tu cocina', 'Seguridad: quién manda en tu LIVE', 'La escaleta de tu primer directo', 'Lo que todavía está apagado, sin maquillaje'];
+  const lead = `Son ${WEBINAR_MIN} minutos, con siete ejercicios cortos. Ten a mano papel y boli. Puedes parar y seguir luego por donde lo dejaste.`;
+  const rows = [
+    row(`${KICKER('Webinar para creadores', C.red)}
+${h1(`${esc(alias)}, ya puedes entrar.`)}
+${P(lead)}`, 10),
+    row(`${button(input.accessUrl, 'Ver el webinar', 'primary')}
+<p style="margin:10px 0 0;font-family:${BODY};font-size:14px;line-height:1.5;color:${C.dim};">Disponible hasta el <strong style="color:${C.text};">${esc(until)}</strong> (hora peninsular española). El enlace es personal: no lo compartas, porque guarda por dónde vas.</p>`, 26),
+    row(card(`${KICKER('Lo que vas a aprender')}
+${items.map((x, i) => `<p style="margin:0 0 ${i === items.length - 1 ? 0 : 8}px;font-family:${BODY};font-size:15px;line-height:1.45;color:${C.muted};"><strong style="color:${C.yellow};">${i + 1}.</strong> ${esc(x)}</p>`).join('\n')}`)),
+    row(card(`${H2('¿Quieres estar entre los 100 primeros?')}
+${P('Buscamos 100 creadores para la beta. Puedes enviar tu candidatura antes o después de verlo.', 'font-size:15px;')}
+${button(APPLY_URL, 'Optar a THE FIRST 100', 'secondary', false)}
+<p style="margin:10px 0 0;font-family:${BODY};font-size:13px;line-height:1.5;color:${C.dim};">Ver el webinar no garantiza la plaza.</p>`, { border: C.violet, bg: C.card2 }), 24),
+    row(guardrail(), 24),
+    row(signoff(false), 26),
+  ].join('\n');
+  const why = 'Recibes este correo porque pediste acceso al webinar para creadores en la web de BEEF.';
+  const html = shell({ title: subject, preheader, badge: 'WEBINAR · +18', rows, footer: footerHtml({ why, usted: false, unsubscribeUrl: input.unsubscribeUrl }) });
+  const text = [
+    `${alias}, ya puedes entrar.`, '', lead, '',
+    `Ver el webinar: ${input.accessUrl}`,
+    `Disponible hasta el ${until} (hora peninsular española). El enlace es personal: no lo compartas, porque guarda por dónde vas.`, '',
+    'LO QUE VAS A APRENDER', ...items.map((x, i) => `${i + 1}. ${x}`), '',
+    '¿QUIERES ESTAR ENTRE LOS 100 PRIMEROS?', `Optar a THE FIRST 100: ${APPLY_URL}`, 'Ver el webinar no garantiza la plaza.', '',
+    'El pique es el juego. El acoso no.', '', 'Nos vemos dentro,', 'Equipo BEEF', 'NO MIRES. TIRA BEEF.', '',
+    footerText({ why, usted: false, unsubscribeUrl: input.unsubscribeUrl }),
+  ].join('\n');
+  return { subject, preheader, html, text };
+}
+
 // ---------- A. Creador: candidatura nueva a THE FIRST 100 ----------
 
 export function creatorEmail(input: { alias: string; files: DocLink[]; unsubscribeUrl?: string | null }): Email {
@@ -348,7 +404,7 @@ ${progressBar(33)}
 ${P('Todo lo que necesitas para llegar con ventaja: cómo se juega, los formatos y la app que te daríamos si entras.', 'font-size:15px;')}`, 6),
     ...files.map((f, i) => row(docCard(f, i === 0 ? 'primary' : 'secondary'), 12)),
     row(`<p style="margin:0;font-family:${BODY};font-size:14px;line-height:1.5;color:${C.dim};">Enlaces válidos ${LINK_DAYS} días. ¿Prefieres verlo en la web? <a href="${PRODUCT_URL}" target="_blank" style="color:${C.violetL};font-weight:700;text-decoration:underline;">Ver cómo funciona →</a></p>`, 26),
-
+    row(webinarInvite(), 24),
     row(card(`${KICKER('Cómo se juega en 3 golpes')}
 ${columns([
   tile('🍅', '<strong style="color:#f4f2ee;">El público tira Beef</strong><br>de un tomate a THE FINAL BEEF', C.red, 28),
@@ -394,6 +450,7 @@ ${columns([
     ...files.map((f) => `- ${DOC_INFO[f.doc].title}: ${f.url}`),
     `Ver cómo funciona: ${PRODUCT_URL}`,
     '',
+    ...webinarInviteText(),
     'CÓMO SE JUEGA',
     '1. El público tira Beef, de un tomate a THE FINAL BEEF.',
     '2. La presión baja tu barra de CLEAN: 7 estados, de PRISTINE a COOKED.',
@@ -443,6 +500,7 @@ export function communityEmail(input: { profile: string; files: DocLink[]; unsub
   const preheader = `${plural ? 'Aquí las tienes' : 'Aquí la tienes'} ${LINK_DAYS} días. Lo que viene: beta, LIVE, BATTLE, EL RING y EL SOBRE.`;
   const showApply = profile === 'creator' || profile === 'both' || profile === 'agency';
 
+  const showWebinar = profile === 'creator' || profile === 'both';
   const tl = (mark: string, color: string, title: string, sub: string, last = false) => `<tr>
 <td width="44" valign="top" align="center" style="width:44px;">
 <table role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td align="center" width="32" height="32" bgcolor="${mark === '✓' ? color : C.bg}" style="width:32px;height:32px;border:2px solid ${color};border-radius:16px;font-family:${HEAD};font-size:15px;font-weight:900;color:${mark === '✓' ? '#08080d' : color};">${mark}</td></tr></table>
@@ -471,6 +529,7 @@ ${P(copy.lead)}`, 10),
     ...files.map((f, i) => row(docCard(f, i === 0 ? 'primary' : 'secondary'), 12)),
     row(`<p style="margin:0;font-family:${BODY};font-size:14px;line-height:1.5;color:${C.dim};">${plural ? 'Enlaces válidos' : 'Enlace válido'} ${LINK_DAYS} días.</p>`, 26),
 
+    showWebinar ? row(webinarInvite(), 24) : '',
     row(card(`${KICKER('Estate atento/a')}
 ${H2('Esto es lo que viene')}
 <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">
@@ -514,6 +573,7 @@ ${button(APPLY_URL, profile === 'agency' ? 'Ver THE FIRST 100' : 'Optar a THE FI
     `${plural ? 'TUS PRESENTACIONES' : 'TU PRESENTACIÓN'} (${plural ? 'enlaces válidos' : 'enlace válido'} ${LINK_DAYS} días)`,
     ...files.map((f) => `- ${DOC_INFO[f.doc].title}: ${f.url}`),
     '',
+    ...(showWebinar ? webinarInviteText() : []),
     'ESTATE ATENTO/A: ESTO ES LO QUE VIENE',
     `[✓] ${plural ? 'Ya tienes las presentaciones' : 'Ya tienes la presentación'}.`,
     '[ ] La beta: entran primero los 100 creadores de THE FIRST 100.',

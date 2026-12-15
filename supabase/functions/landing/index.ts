@@ -6,9 +6,12 @@
 // ?action=baja&t=<token>: GET solo lleva a baja.html con el boton «Confirmar baja» (los antivirus que abren enlaces
 // no dan de baja a nadie); la baja la hace el POST: el del boton (via=web, redirige al resultado) o el de un clic RFC 8058,
 // sin comprobar el Origin (llega desde clientes de correo), con su propio limite por IP.
+// WEBINAR: action webinar_registro (formulario), webinar_entrar (enlace personal) y webinar_progreso (tramos vistos).
+// GET ?action=webinar_lista&t= y ?action=webinar_clave&t= sirven la lista HLS y la clave del video SOLO con un acceso vigente;
+// los trozos del video son publicos pero van cifrados y sin la clave no se pueden ver.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6.9.16';
-import { creatorEmail, communityEmail, investorEmail, CONTACT_EMAIL, SITE, type DocKey, type Email } from './emails.ts';
+import { creatorEmail, communityEmail, investorEmail, webinarEmail, WEBINAR_URL, CONTACT_EMAIL, SITE, type DocKey, type Email } from './emails.ts';
 
 // Supabase Edge Runtime: mantiene viva la tarea tras devolver la respuesta.
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -58,6 +61,17 @@ function bajaLimited(ip: string): boolean {
   bajaHits.set(ip, arr);
   if (bajaHits.size > 5000) bajaHits.clear();
   return arr.length > 30;
+}
+
+// Limite del webinar (pagina abierta: un aviso cada 30 s, mas la lista y la clave): 400 cada 10 minutos por IP.
+const webinarHits = new Map<string, number[]>();
+function webinarLimited(ip: string): boolean {
+  const now = Date.now();
+  const arr = (webinarHits.get(ip) || []).filter((t) => now - t < 600_000);
+  arr.push(now);
+  webinarHits.set(ip, arr);
+  if (webinarHits.size > 5000) webinarHits.clear();
+  return arr.length > 400;
 }
 
 class Bad extends Error {
@@ -131,11 +145,12 @@ async function signed(docs: string[]) {
 
 const EMAIL_LINK_SECONDS = 7 * 24 * 3600; // enlaces de los correos: 7 dias
 const FROM = `BEEF <${CONTACT_EMAIL}>`;
-type MailKind = 'creator' | 'community' | 'investor';
+type MailKind = 'creator' | 'community' | 'investor' | 'webinar';
 const LEAD_TABLE: Record<MailKind, string> = {
   creator: 'creator_applications',
   community: 'leads_community',
   investor: 'leads_investors',
+  webinar: 'webinar_registros',
 };
 
 let transport: ReturnType<typeof nodemailer.createTransport> | null = null;
@@ -220,7 +235,7 @@ function background(p: Promise<unknown>) {
 
 // ---------- Lista de difusion ----------
 
-const BAJA_ENDPOINT = 'https://smgzkyqilbkrgqbcvpcp.supabase.co/functions/v1/landing';
+const BAJA_ENDPOINT = Deno.env.get('LANDING_PUBLIC_URL') || 'https://smgzkyqilbkrgqbcvpcp.supabase.co/functions/v1/landing'; // la variable solo se usa en pruebas locales
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const unsubscribeUrl = (token: string) => `${BAJA_ENDPOINT}?action=baja&t=${encodeURIComponent(token)}`;
 
@@ -298,6 +313,57 @@ async function handleBaja(request: Request, url: URL): Promise<Response> {
   }
 }
 
+// ---------- Webinar ----------
+const webinarLink = (token: string) => `${WEBINAR_URL}#a=${token}`;
+const clientIp = (r: Request) => r.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
+
+/** GET de la lista HLS o de la clave. Safari las pide sin Origin, asi que manda el token personal. */
+async function handleWebinarMedia(request: Request, url: URL, what: 'lista' | 'clave'): Promise<Response> {
+  const origin = request.headers.get('origin');
+  const h: Record<string, string> = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Vary': 'Origin' };
+  if (origin && ALLOWED_ORIGINS.has(origin)) h['Access-Control-Allow-Origin'] = origin;
+  const fail = (status: number) => new Response(null, { status, headers: h });
+  if (request.method !== 'GET' && request.method !== 'HEAD') return fail(405);
+  if (origin && !ALLOWED_ORIGINS.has(origin)) return fail(403);
+  if (webinarLimited(clientIp(request))) return fail(429);
+  const token = (url.searchParams.get('t') || '').trim();
+  if (!UUID_RE.test(token)) return fail(403);
+  const { data, error } = await admin.rpc('webinar_medio', { p_token: token });
+  if (error) { console.error('webinar_medio_failed', error.message); return fail(503); }
+  const m = data as { duracion_s: number; trozo_s: number; base_url: string; clave: string } | null;
+  if (!m) return fail(403);
+  if (what === 'clave') {
+    const bytes = Uint8Array.from(m.clave.match(/../g)!.map((x) => parseInt(x, 16)));
+    return new Response(bytes, { headers: { ...h, 'Content-Type': 'application/octet-stream' } });
+  }
+  const n = Math.ceil(m.duracion_s / m.trozo_s);
+  const lines = ['#EXTM3U', '#EXT-X-VERSION:3', `#EXT-X-TARGETDURATION:${m.trozo_s}`, '#EXT-X-MEDIA-SEQUENCE:0', '#EXT-X-PLAYLIST-TYPE:VOD',
+    `#EXT-X-KEY:METHOD=AES-128,URI="${BAJA_ENDPOINT}?action=webinar_clave&t=${token}",IV=0x${'0'.repeat(32)}`]; // ffmpeg cifra todos los trozos con IV 0
+  for (let i = 0; i < n; i++) {
+    const d = i === n - 1 ? m.duracion_s - i * m.trozo_s : m.trozo_s;
+    lines.push(`#EXTINF:${d.toFixed(3)},`, `${m.base_url}s${String(i).padStart(3, '0')}.ts`);
+  }
+  lines.push('#EXT-X-ENDLIST', '');
+  return new Response(lines.join('\n'), { headers: { ...h, 'Content-Type': 'application/vnd.apple.mpegurl' } });
+}
+
+/** Abrir el enlace personal o anotar el progreso. */
+async function webinarAction(action: string, o: Record<string, unknown>, origin: string) {
+  const token = str(o.token);
+  if (!UUID_RE.test(token)) return json({ ok: false, estado: 'invalido' }, 200, origin);
+  let data: unknown, error: { message: string } | null;
+  if (action === 'webinar_entrar') ({ data, error } = await admin.rpc('webinar_entrar', { p_token: token }));
+  else {
+    const tramos = str(o.tramos);
+    if (!/^[01]{0,2000}$/.test(tramos)) throw new Bad('tramos');
+    const pos = Number(o.posicion_s);
+    ({ data, error } = await admin.rpc('webinar_progreso', { p_token: token, p_tramos: tramos, p_posicion: Number.isFinite(pos) ? Math.min(Math.max(Math.round(pos), 0), 100_000) : 0 }));
+  }
+  if (error) throw new Error(error.message);
+  const d = data as { estado?: string };
+  return json({ ok: d?.estado === 'ok', ...d }, 200, origin);
+}
+
 const leadId = (data: unknown): number | null => {
   const id = Number((data as { id?: unknown } | null)?.id);
   return Number.isFinite(id) ? id : null;
@@ -305,7 +371,9 @@ const leadId = (data: unknown): number | null => {
 
 Deno.serve(async (request) => {
   const url = new URL(request.url);
-  if (url.searchParams.get('action') === 'baja') return handleBaja(request, url);
+  const get = url.searchParams.get('action');
+  if (get === 'baja') return handleBaja(request, url);
+  if (get === 'webinar_lista' || get === 'webinar_clave') return handleWebinarMedia(request, url, get === 'webinar_lista' ? 'lista' : 'clave');
   const origin = request.headers.get('origin');
   if (request.method === 'OPTIONS') {
     if (!origin || !ALLOWED_ORIGINS.has(origin)) return new Response(null, { status: 403 });
@@ -317,8 +385,7 @@ Deno.serve(async (request) => {
   }
   if (request.method !== 'POST') return json({ error: 'method' }, 405, origin);
   if (!origin || !ALLOWED_ORIGINS.has(origin)) return json({ error: 'origin' }, 403, origin);
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
-  if (limited(ip)) return json({ error: 'rate' }, 429, origin);
+  const ip = clientIp(request);
 
   let o: Record<string, unknown>;
   try {
@@ -327,12 +394,34 @@ Deno.serve(async (request) => {
     o = JSON.parse(text);
     if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error();
   } catch { return json({ error: 'json' }, 400, origin); }
+  // El webinar avisa cada 30 s: lleva su propio limite para no gastar el de los formularios.
+  const webinarPing = o.action === 'webinar_entrar' || o.action === 'webinar_progreso';
+  if (webinarPing ? webinarLimited(ip) : limited(ip)) return json({ error: 'rate' }, 429, origin);
 
   // Trampa para bots: si se rellena el campo oculto, se responde como si todo fuera bien y no se guarda nada.
   if (str(o.web)) return json({ ok: true }, 200, origin);
 
   try {
     const action = str(o.action);
+    if (webinarPing) return await webinarAction(action, o, origin);
+
+    if (action === 'webinar_registro') {
+      const p = {
+        email: email(o),
+        alias: req(o, 'alias', 2, 40),
+        main_platform: oneOf(o, 'main_platform', PLATFORMS),
+        live_experience: oneOf(o, 'live_experience', EXPERIENCE),
+        ...common(o),
+      };
+      const { data, error } = await admin.rpc('webinar_registrar', { p });
+      if (error) throw error;
+      const r = data as { nuevo: boolean; enviar: boolean; caducado: boolean; token: string; alias: string; caduca_at: string };
+      await afterWrite('webinar', r.enviar, leadId(data), p, (unsub) =>
+        Promise.resolve(webinarEmail({ alias: r.alias, accessUrl: webinarLink(r.token), until: r.caduca_at, unsubscribeUrl: unsub })));
+      // El token solo se devuelve a quien se registra por primera vez; a un correo ya registrado le llega por correo.
+      return json({ ok: true, nuevo: r.nuevo, caducado: r.caducado, token: r.nuevo ? r.token : null }, 200, origin);
+    }
+
     if (action === 'apply') {
       const p = {
         email: email(o),

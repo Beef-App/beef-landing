@@ -45,6 +45,7 @@ async function simulate(body) {
   if (mode === 'campo') return { status: 422, data: { error: 'invalid', field: params.get('campo') || 'email' } };
   const repeat = mode === 'duplicado';
   if (body.action === 'apply') return { status: 200, data: { ok: true, updated: repeat } };
+  if (body.action === 'webinar_registro') return { status: 200, data: { ok: true, nuevo: !repeat, caducado: false, token: null } };
   const files = (body.docs || []).map((doc) => ({ doc, url: '', file: `${doc}.pdf` }));
   return { status: 200, data: { ok: true, repeat, files } };
 }
