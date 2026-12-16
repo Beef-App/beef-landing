@@ -105,7 +105,7 @@ Cuando alguien envía un formulario **y es un registro nuevo**, la función mand
 - Remitente y «Responder a»: `BEEF <launch.beefapp@gmail.com>`. Las respuestas (incluido «BAJA») llegan a esa bandeja.
 - **BAJA**: el pie lleva un **enlace de baja** (abre `baja.html` con el botón «Confirmar baja») y la opción de responder «BAJA»; las dos se procesan solas (ver «Lista de difusión»). Si la dirección está de baja, **no se le envía ni la bienvenida** (`email_log`: `skipped` / `baja`).
 - Cabeceras: `List-Unsubscribe` (enlace https + mailto) y `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (Gmail y otros muestran «Cancelar suscripción»).
-- Redes en los correos: Instagram @beefapp.live y TikTok @beef.app (`INSTAGRAM_HANDLE` / `TIKTOK_HANDLE` en `emails.ts`; si cambian, hay que volver a desplegar `landing` **y** `difusion`).
+- Redes en los correos: Instagram @beefapp.live y TikTok @beefapp.live (`INSTAGRAM_HANDLE` / `TIKTOK_HANDLE` en `emails.ts`; si cambian, hay que volver a desplegar `landing` **y** `difusion`).
 - Para ver cómo quedan sin enviar nada: `node tools/emails-preview.mjs` y abre `emails/preview-*.html`.
 
 ### Los dos secretos que hay que crear (una sola vez)

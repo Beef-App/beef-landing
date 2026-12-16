@@ -16,9 +16,9 @@ export const WEBINAR_DAYS = 7;
 export const CONTACT_EMAIL = 'launch.beefapp@gmail.com';
 export const LINK_DAYS = 7;
 
-// Redes: Instagram @beefapp.live y TikTok @beef.app (confirmadas el 14/12/2026).
+// Redes: Instagram @beefapp.live y TikTok @beefapp.live (TikTok cambiado el 16/12/2026; antes @beef.app).
 export const INSTAGRAM_HANDLE = 'beefapp.live';
-export const TIKTOK_HANDLE = 'beef.app';
+export const TIKTOK_HANDLE = 'beefapp.live';
 
 export interface Social { name: string; handle: string; url: string }
 export function socials(): Social[] {
