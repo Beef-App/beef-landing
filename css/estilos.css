@@ -460,6 +460,8 @@ html.modal-open { overflow: hidden; }
   display: grid; grid-template-rows: auto 1fr auto;
 }
 .one-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: clamp(8px, 1.6dvh, 16px) 0; }
+.one-notice { margin: 10px 0 0; padding: 9px 14px; border-radius: var(--radius-s); background: var(--yellow); color: #08080d; font-size: .88rem; line-height: 1.4; text-align: center; }
+.one-notice a { color: inherit; font-weight: 700; text-decoration: underline; overflow-wrap: anywhere; }
 .one-badge { margin: 0; font: 800 .74rem/1.2 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--yellow); text-align: right; }
 .one-main { display: grid; grid-template-columns: minmax(0, 700px) 1fr; gap: 24px; align-items: center; }
 .one-copy { display: grid; gap: clamp(10px, 2.3dvh, 24px); align-content: center; }
@@ -551,6 +553,7 @@ html.modal-open { overflow: hidden; }
 @media (max-width: 560px) {
   .one { width: min(100% - 24px, var(--max)); }
   .one-badge { font-size: .66rem; letter-spacing: .08em; }
+  .one-notice { margin-top: 8px; padding: 6px 10px; font-size: .79rem; line-height: 1.35; }
   .btn-cta { width: 100%; }
   .one-cta { justify-items: stretch; }
   .one-micro { text-align: center; }
