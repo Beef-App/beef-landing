@@ -519,7 +519,7 @@ html.modal-open { overflow: hidden; }
 .social span { font-size: .86rem; font-weight: 800; color: var(--text); margin-right: 2px; }
 .social a, .one-foot .social a {
   display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
-  border: 1.5px solid #4a4558; background: rgba(8, 8, 13, .5); color: var(--text);
+  border: 1.5px solid #4a4558; background: rgba(8, 8, 13, .5); color: var(--text); text-decoration: none;
 }
 .social a:hover, .one-foot .social a:hover { color: #08080d; background: var(--yellow); border-color: var(--yellow); }
 .one-foot { display: flex; flex-flow: row-reverse wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
