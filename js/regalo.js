@@ -257,7 +257,7 @@ cam.addEventListener('pointerdown', (e) => { const r = stage.getBoundingClientRe
 $('finisher').addEventListener('click', rematar);
 $('sound').addEventListener('click', () => { sonido = !sonido; $('sound').setAttribute('aria-pressed', String(sonido)); musica.callar(!sonido); });
 $('share').addEventListener('click', async () => {
-  const url = 'https://beef-app.github.io/beef-landing/regalo.html'; const b = $('share');
+  const url = 'https://beef-app.github.io/regalo'; const b = $('share');
   try { if (navigator.share) await navigator.share({ title: 'Tienes un regalo de BEEF', text: 'Ábrelo y lánzale lo que quieras. Yo ya le he dejado el CLEAN a cero. +18', url }); else { await navigator.clipboard.writeText(url); b.textContent = 'Enlace copiado'; } } catch (e) { /* se ha cancelado */ }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (estado === 'play') { guardar(); antesSeg = segundos(); inicio = 0; } musica.parar(); video.pause(); } else if (estado === 'play') { ultimo = performance.now(); video.play().catch(() => {}); musica.empezar(); } });
