@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Un regalo de BEEF · Lánzame lo que quieras</title>
+  <meta name="description" content="El fundador de BEEF baila en bucle y tú le lanzas de todo hasta dejarle el CLEAN a cero. Gratis y sin registro. +18.">
+  <meta name="theme-color" content="#0b0710">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <link rel="canonical" href="https://beef-app.github.io/beef-landing/regalo.html">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://beef-app.github.io/beef-landing/regalo.html">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:site_name" content="BEEF">
+  <meta property="og:title" content="Tienes un regalo de BEEF">
+  <meta property="og:description" content="Ábrelo y lánzale lo que quieras. Gratis y sin registro. +18.">
+  <meta property="og:image" content="https://beef-app.github.io/beef-landing/assets/og-regalo.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="El fundador de BEEF con abrigo de pelo y gafas de sol, manchado de tomate.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="css/regalo.css?v=8">
+  <script type="module" src="js/regalo.js?v=8"></script>
+</head>
+<body>
+  <main class="stage" id="stage" data-state="gift">
+    <div class="cam" id="cam">
+      <video id="video" src="assets/regalo.mp4" poster="assets/regalo-poster.jpg" muted loop playsinline preload="auto" disablepictureinpicture aria-label="El fundador de BEEF, en su versión digital, bailando con un abrigo de pelo negro, corbata y gafas de sol"></video>
+      <canvas id="stains" aria-hidden="true"></canvas>
+    </div>
+    <div class="fx" id="fx"></div>
+    <p class="bubble" id="bubble" hidden></p>
+
+    <header class="hud">
+      <div class="hud-top">
+        <img src="assets/beef-logo-256.webp" alt="BEEF" width="34" height="34">
+        <p class="who"><b>El fundador de BEEF</b><span>Avatar digital, bailando en bucle</span></p>
+        <button class="icon" id="sound" type="button" aria-pressed="true" aria-label="Sonido">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="on" d="M15 9a4.2 4.2 0 0 1 0 6M17.6 6.4a8 8 0 0 1 0 11.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="m15.5 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="clean" role="meter" aria-label="CLEAN" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="clean">
+        <span class="clean-label">CLEAN</span>
+        <span class="clean-track"><i id="ghost"></i><i id="fill"></i></span>
+        <b id="num">100</b>
+      </div>
+    </header>
+
+    <div class="tray" id="tray">
+      <p class="hint" id="hint">Toca un objeto. O tócame a mí, si te atreves.</p>
+      <div class="tiles" id="tiles" role="group" aria-label="Objetos para lanzar"></div>
+      <button class="finisher" id="finisher" type="button" hidden><span class="finisher-art" id="finisherArt"></span><span><b>BEEF MEAT</b><small>Remátame</small></span></button>
+    </div>
+
+    <section class="gift" id="gift" aria-labelledby="gift-title">
+      <div class="snow" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <h1 id="gift-title">Tienes un regalo de BEEF</h1>
+      <button class="box" id="open" type="button" aria-label="Abrir el regalo">
+        <svg viewBox="0 0 300 300" aria-hidden="true">
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a74"/><stop offset="1" stop-color="#c1123a"/></linearGradient>
+            <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d81f43"/><stop offset="1" stop-color="#7d0a26"/></linearGradient>
+            <linearGradient id="g3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe685"/><stop offset="1" stop-color="#f0ae12"/></linearGradient>
+          </defs>
+          <ellipse cx="150" cy="278" rx="112" ry="13" fill="#000" opacity=".45"/>
+          <g class="base">
+            <path d="M44 132h140v144H52a8 8 0 0 1-8-8z" fill="url(#g1)"/>
+            <path d="M184 132h72v136a8 8 0 0 1-8 8h-64z" fill="url(#g2)"/>
+            <path d="M98 132h32v144H98z" fill="url(#g3)"/>
+            <path d="M210 132h20v144h-20z" fill="#d8960a"/>
+          </g>
+          <g class="lid">
+            <path d="M34 92a8 8 0 0 1 8-8h146v52H42a8 8 0 0 1-8-8z" fill="#ff6f86"/>
+            <path d="M188 84h70a8 8 0 0 1 8 8v36a8 8 0 0 1-8 8h-70z" fill="#a80f33"/>
+            <path d="M96 84h36v52H96z" fill="url(#g3)"/>
+            <path d="M208 84h24v52h-24z" fill="#e0a010"/>
+            <path d="M150 84C112 78 76 58 86 34c9-21 52-2 64 50z" fill="url(#g3)"/>
+            <path d="M150 84c38-6 74-26 64-50-9-21-52-2-64 50z" fill="#f0ae12"/>
+            <path d="M144 80c-18-6-42-20-38-32 5-12 30 4 38 32zM156 80c18-6 42-20 38-32-5-12-30 4-38 32z" fill="#a86c00" opacity=".55"/>
+            <rect x="136" y="70" width="28" height="22" rx="7" fill="#ffe685"/>
+          </g>
+        </svg>
+      </button>
+      <p class="gift-text" id="giftText">Dentro estoy yo, bailando.<br>Lánzame lo que quieras.</p>
+      <button class="btn btn-main" id="open2" type="button">Abrir el regalo</button>
+      <p class="micro">Gratis y sin registro. Solo se juega una vez. +18.</p>
+      <noscript><p class="micro">Para abrirlo necesitas activar JavaScript.</p></noscript>
+    </section>
+
+    <section class="end" id="end" aria-labelledby="end-title" hidden>
+      <div class="end-card">
+        <p class="end-zero" aria-hidden="true">CLEAN <b>0</b></p>
+        <h2 id="end-title" tabindex="-1">Me has dejado fino. Feliz Navidad.</h2>
+        <p class="end-stats" id="stats"></p>
+        <p class="end-text">Esto era un vídeo en bucle. En BEEF será en directo, y al otro lado habrá un creador aguantando.</p>
+        <a class="btn btn-main" id="toWeb" href="index.html">Entrar en la web de BEEF</a>
+        <a class="btn btn-ghost" id="toInfo" href="producto.html#descargas">Descargar información</a>
+        <div class="end-row">
+          <button class="link" id="share" type="button">Regalárselo a alguien</button>
+        </div>
+        <p class="micro"><strong>El pique es el juego. El acoso no.</strong> Solo +18.</p>
+      </div>
+    </section>
+  </main>
+  <p class="visually-hidden" id="live" aria-live="polite"></p>
+</body>
+</html>
