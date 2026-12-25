@@ -1,6 +1,6 @@
 // Demo «Un regalo de BEEF»: todo ocurre en el navegador. Sin registro, sin cookies y sin enviar nada a ningún sitio.
 // Se juega UNA vez: la partida se guarda en este navegador (localStorage). Si se deja a medias, sigue donde estaba; con el CLEAN a 0, se acabó.
-import { FxEngine, splatSprite, IMPACTS, sfx, audioContext, getThrowable, BEEF_MEAT_SVG_INNER } from './vendor/beef-fx.js';
+import { FxEngine, splatSprite, IMPACTS, sfx, audioContext, busFor, getThrowable, BEEF_MEAT_SVG_INNER } from './vendor/beef-fx.js?v=2';
 import { CARA } from './regalo-cara.js';
 import { propagateUtm, readUtm } from './utm.js';
 
@@ -174,7 +174,7 @@ function rematar() {
   setTimeout(caer, 6000);                  // si el navegador se atasca, la demo termina igual
 }
 function terminar(seg, fiesta = true) {
-  estado = 'end'; stage.dataset.state = 'end'; if (fiesta && !RED.matches) fx.spawnVictoryConfetti();
+  estado = 'end'; stage.dataset.state = 'end'; setTimeout(() => altavoz(false), 2500); if (fiesta && !RED.matches) fx.spawnVictoryConfetti();
   $('stats').textContent = `${tiros} lanzamientos en ${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')}`;
   $('end').hidden = false; $('end-title').focus({ preventScroll: true });
 }
@@ -184,9 +184,9 @@ const musica = (() => {
   const E = 659.25, G = 783.99, C = 523.25, D = 587.33, F = 698.46;
   const N = [[E, 1], [E, 1], [E, 2], [E, 1], [E, 1], [E, 2], [E, 1], [G, 1], [C, 1.5], [D, 0.5], [E, 4], [F, 1], [F, 1], [F, 1.5], [F, 0.5], [F, 1], [E, 1], [E, 1], [E, 0.5], [E, 0.5], [E, 1], [D, 1], [D, 1], [E, 1], [D, 2], [G, 2],
     [E, 1], [E, 1], [E, 2], [E, 1], [E, 1], [E, 2], [E, 1], [G, 1], [C, 1.5], [D, 0.5], [E, 4], [F, 1], [F, 1], [F, 1.5], [F, 0.5], [F, 1], [E, 1], [E, 1], [E, 0.5], [E, 0.5], [G, 1], [G, 1], [F, 1], [D, 1], [C, 4]];
-  let i = 0, t = 0, on = false, out = null, tic = null, baja = 1, compas = 0;
+  const VOL = 0.45; let i = 0, t = 0, on = false, out = null, tic = null, baja = 1, compas = 0;
   function voz(ctx, f, a, d, tipo, vol, vib) {
-    const o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createBiquadFilter(); o.type = tipo; l.type = 'lowpass'; l.frequency.value = 2100;
+    const o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createBiquadFilter(); o.type = tipo; l.type = 'lowpass'; l.frequency.value = 3400;
     o.frequency.setValueAtTime(f * 0.94, a); o.frequency.exponentialRampToValueAtTime(f, a + 0.06);
     if (vib) { const v = ctx.createOscillator(), k = ctx.createGain(); v.frequency.value = 6.5; k.gain.value = f * vib; v.connect(k); k.connect(o.frequency); v.start(a); v.stop(a + d); }
     g.gain.setValueAtTime(0.0001, a); g.gain.exponentialRampToValueAtTime(vol, a + 0.025); g.gain.setValueAtTime(vol, a + d * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, a + d);
@@ -194,21 +194,31 @@ const musica = (() => {
   }
   function programar() {
     const ctx = audioContext(); if (!on || !ctx || ctx.state !== 'running') return;
-    if (!out) { out = ctx.createGain(); out.gain.value = 0.5; out.connect(ctx.destination); } if (t < ctx.currentTime) t = ctx.currentTime + 0.05;
+    if (!out) { out = ctx.createGain(); out.gain.value = sonido ? VOL : 0; out.connect(busFor(ctx).input); } if (t < ctx.currentTime) t = ctx.currentTime + 0.05;
     while (t < ctx.currentTime + 0.35) {
       const mal = 1 - clean / 100, [f, b] = N[i], dur = b * (0.24 + mal * 0.05), des = 1 + (Math.random() - 0.5) * 0.085 * mal;
       voz(ctx, f * des * baja, t, dur * 0.92, 'sawtooth', 0.055, 0.006 + mal * 0.03);
-      for (let k = 0; k < b; k++) { voz(ctx, (compas % 2 ? 196 : 130.8) * baja, t + k * dur / b, 0.12, 'triangle', 0.11, 0); compas++; }
+      for (let k = 0; k < b; k++) { voz(ctx, (compas % 2 ? 392 : 261.6) * baja, t + k * dur / b, 0.12, 'triangle', 0.11, 0); compas++; }
       t += dur; i = (i + 1) % N.length;
     }
   }
   return {
-    empezar() { i = 0; baja = 1; on = true; clearInterval(tic); tic = setInterval(programar, 90); if (out) out.gain.value = sonido ? 0.5 : 0; },
-    callar(v) { if (out) out.gain.value = v ? 0 : 0.5; },
+    empezar() { i = 0; baja = 1; on = true; clearInterval(tic); tic = setInterval(programar, 90); if (out) out.gain.value = sonido ? VOL : 0; },
+    callar(v) { if (out) out.gain.value = v ? 0 : VOL; },
     morir() { on = false; clearInterval(tic); const ctx = audioContext(); if (!ctx || !out || !sonido) return; const a = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(520, a + 0.3); o.frequency.exponentialRampToValueAtTime(48, a + 1.7); g.gain.setValueAtTime(0.07, a + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, a + 1.8); o.connect(g); g.connect(out); o.start(a + 0.3); o.stop(a + 1.85); },
     parar() { on = false; clearInterval(tic); },
   };
 })();
+
+/* ---------- sonido en el móvil ----------
+   El iPhone en silencio calla el audio generado por la página, salvo que se declare como reproducción. En los iOS que no conocen esa declaración
+   se consigue lo mismo con un audio en bucle (vacío) que arranca con el toque. Al quitar el sonido se suelta, para no retener el audio del móvil. */
+const callado = new Audio('assets/silencio.wav'); callado.loop = true; callado.setAttribute('playsinline', ''); document.body.append(callado);
+function altavoz(si) {
+  try { if (navigator.audioSession) navigator.audioSession.type = si ? 'playback' : 'auto'; } catch (e) { /* no lo admite */ }
+  if (si) { callado.play().catch(() => {}); const ctx = audioContext(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); } else callado.pause();
+}
+for (const ev of ['touchend', 'click']) document.addEventListener(ev, () => { if (sonido && estado !== 'end' && callado.paused) altavoz(true); }, { capture: true, passive: true });
 
 /* ---------- bucle ---------- */
 let antes = performance.now();
@@ -255,12 +265,12 @@ new ResizeObserver(medir).observe(stage);
 $('open').addEventListener('click', abrir); $('open2').addEventListener('click', abrir);
 cam.addEventListener('pointerdown', (e) => { const r = stage.getBoundingClientRect(); lanzar({ x: e.clientX - r.left, y: e.clientY - r.top }); });
 $('finisher').addEventListener('click', rematar);
-$('sound').addEventListener('click', () => { sonido = !sonido; $('sound').setAttribute('aria-pressed', String(sonido)); musica.callar(!sonido); });
+$('sound').addEventListener('click', () => { sonido = !sonido; $('sound').setAttribute('aria-pressed', String(sonido)); musica.callar(!sonido); altavoz(sonido); });
 $('share').addEventListener('click', async () => {
   const url = 'https://beef-app.github.io/regalo'; const b = $('share');
-  try { if (navigator.share) await navigator.share({ title: 'Tienes un regalo de BEEF', text: 'Ábrelo y lánzale lo que quieras. Yo ya le he dejado el CLEAN a cero. +18', url }); else { await navigator.clipboard.writeText(url); b.textContent = 'Enlace copiado'; } } catch (e) { /* se ha cancelado */ }
+  try { if (navigator.share) await navigator.share({ title: 'Tienes un regalo de BEEF', text: 'No te cuento lo que hay dentro. Solo se abre una vez. +18', url }); else { await navigator.clipboard.writeText(url); b.textContent = 'Enlace copiado'; } } catch (e) { /* se ha cancelado */ }
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (estado === 'play') { guardar(); antesSeg = segundos(); inicio = 0; } musica.parar(); video.pause(); } else if (estado === 'play') { ultimo = performance.now(); video.play().catch(() => {}); musica.empezar(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (estado === 'play') { guardar(); antesSeg = segundos(); inicio = 0; } musica.parar(); video.pause(); callado.pause(); } else if (estado === 'play') { ultimo = performance.now(); video.play().catch(() => {}); musica.empezar(); if (sonido) altavoz(true); } });
 // quien llega desde aquí queda contado como «regalo» si luego rellena un formulario (si ya traía etiqueta de campaña, se respeta)
 if (!Object.keys(readUtm()).length) for (const id of ['toWeb', 'toInfo']) { const a = $(id), [p, h] = a.getAttribute('href').split('#'); a.href = `${p}?utm_source=regalo&utm_medium=demo${h ? `#${h}` : ''}`; } else propagateUtm();
 

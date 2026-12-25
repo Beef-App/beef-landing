@@ -1088,7 +1088,7 @@ function busFor(ctx) {
     if (typeof ctx.createDynamicsCompressor === 'function') {
       const comp = ctx.createDynamicsCompressor();
       try { comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.18; } catch (e) { /* parámetros opcionales */ }
-      comp.connect(ctx.destination); outNode = comp;
+      const up = ctx.createGain(); up.gain.value = 2.6; const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.09; comp.connect(up); up.connect(lim); lim.connect(ctx.destination); outNode = comp;
     }
     input.connect(outNode);
     let send = null;
@@ -1358,7 +1358,7 @@ const sfx = {
     });
   },
 };
-return { isAudioUnlocked, installAudioUnlock, MAX_SOUND_EVENTS, SOUND_FAMILIES, sfx, ac };
+return { isAudioUnlocked, installAudioUnlock, MAX_SOUND_EVENTS, SOUND_FAMILIES, sfx, ac, busFor };
 })();
 M['ui/fx-engine.js'] = (() => {
 const { isReduceMotionEnabled } = M['core/settings-cache.js'];
@@ -2495,6 +2495,6 @@ return { detectFxQuality, FxEngine, fxEngine, createPreviewEngine };
 export const { FxEngine } = M['ui/fx-engine.js'];
 export const { splatSprite } = M['ui/fx-sprites.js'];
 export const { IMPACTS } = M['data/throwable-presets.js'];
-export const { sfx, ac: audioContext } = M['core/sound.js'];
+export const { sfx, ac: audioContext, busFor } = M['core/sound.js'];
 export const { getThrowable } = M['data/throwables.js'];
 export const { BEEF_MEAT_SVG_INNER } = M['ui/beef-meat-art.js'];
