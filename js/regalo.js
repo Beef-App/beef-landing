@@ -276,6 +276,6 @@ if (!Object.keys(readUtm()).length) for (const id of ['toWeb', 'toInfo']) { cons
 
 const previa = leer();
 if (previa && previa.fin) yaJugado(previa);
-else if (previa && previa.tiros) { $('gift-title').textContent = 'Te has dejado el trabajo a medias'; $('giftText').textContent = `Sigo bailando, con el CLEAN a ${Math.max(1, Math.round(previa.clean))}.`; $('open2').textContent = 'Seguir lanzando'; }
+else if (previa && previa.tiros) { $('gift-title').textContent = 'Tu regalo sigue aquí'; $('giftText').textContent = 'Lo dejaste a medias. Ábrelo y termínalo.'; }
 // si se termina en otra pestaña, aquí también se acaba
 addEventListener('storage', (e) => { if (e.key !== CLAVE || estado === 'end' || estado === 'ko') return; const p = leer(); if (p && p.fin) { musica.parar(); fx.clearAll(); $('tray').hidden = true; bubble.hidden = true; yaJugado(p); } });
